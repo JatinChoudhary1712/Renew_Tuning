@@ -1,0 +1,174 @@
+export interface ApiUser {
+  _id?: string;
+  id?: string;
+  email: string;
+  fullName?: string;
+  name?: string;
+  role: 'Admin' | 'User' | 'admin' | 'user';
+  isApproved?: boolean;
+  monthlyLimit?: number;
+  usedThisMonth?: number;
+}
+
+export interface ApiConversation {
+  _id: string;
+  userId?: string;
+  name: string;
+  createdAt: string;
+  updatedAt?: string;
+  messageCount?: number;
+}
+
+export interface ApiConversationOwner {
+  _id: string;
+  fullName: string;
+  email: string;
+}
+
+export interface ApiConversationDetail {
+  _id: string;
+  userId: string | ApiConversationOwner;
+  name: string;
+  webSearch?: boolean;
+  isDeleted?: boolean;
+  messageCount?: number;
+  chats: ApiMessage[];
+  createdAt: string;
+  updatedAt?: string;
+  __v?: number;
+}
+
+export interface ApiMessage {
+  id: string;
+  conversationId: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+}
+
+export interface SignInRequest {
+  email: string;
+  password: string;
+}
+
+export interface RegisterRequest {
+  email: string;
+  fullName: string;
+}
+
+export interface VerifyEmailRequest {
+  token: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export interface ApiResponse<T> {
+  statusCode: number;
+  data: T;
+  message: string;
+  success: boolean;
+}
+
+export interface SignInData {
+  user: ApiUser;
+  token: string;
+}
+
+export type SignInResponse = ApiResponse<SignInData>;
+export type MeResponse = ApiResponse<SignInData>;
+export type RegisterResponse = ApiResponse<Record<string, unknown>>;
+export type VerifyEmailResponse = ApiResponse<Record<string, unknown>>;
+
+export interface CreateConversationRequest {
+  name: string;
+}
+
+export type CreateConversationResponse = ApiResponse<ApiConversationDetail>;
+
+export interface WorkflowReference {
+  workflowId: string;
+  name: string;
+  value: string;
+}
+
+export interface ConversationChatEntry {
+  role: 'user' | 'assistant';
+  content: string;
+  files: unknown[];
+  createdAt: string;
+  id: string;
+  workflow?: WorkflowReference;
+}
+
+export interface UpdateConversationRequest {
+  aiConversationId?: string;
+  chats: ConversationChatEntry[];
+  workflow_name: string;
+}
+
+export interface DeleteConversationRequest {
+  aiConversationId: string;
+}
+
+export interface ConversationListData {
+  chats: {
+    aiConversations: ApiConversation[];
+    total: Record<string, unknown>;
+  };
+}
+
+export type ConversationListResponse = ApiResponse<ConversationListData>;
+
+export interface ConversationDetailRequest {
+  aiConversationId: string;
+}
+
+export interface ConversationDetailResponse {
+  statusCode: number;
+  data: ApiConversationDetail;
+  message: string;
+  success: boolean;
+}
+
+export interface MessageCountResponse {
+  count: number;
+}
+
+export interface UploadMediaResponse {
+  url?: string;
+  fileId?: string;
+  fileName?: string;
+}
+
+export interface StreamMessageRequest {
+  message?: string;
+  conversationId?: string;
+  chat?: ConversationChatEntry[];
+  workflow_name?: string;
+  messages: Array<{
+    role: 'user' | 'assistant' | 'system';
+    content: string;
+  }>;
+}
+
+export interface StreamChunk {
+  type: 'chunk' | 'done' | 'error';
+  content?: string;
+  error?: string;
+}
+
+export interface StreamEventPayload {
+  role?: 'user' | 'assistant' | 'system';
+  content?: string;
+}
+
+export interface StreamCallbacks {
+  onChunk?: (chunk: string) => void;
+  onDone?: (fullText: string) => void;
+  onError?: (error: Error) => void;
+}
+
+export interface StreamHandle {
+  abort: () => void;
+  completed: Promise<string>;
+}
