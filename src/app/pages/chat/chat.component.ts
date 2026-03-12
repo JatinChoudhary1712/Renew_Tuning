@@ -164,9 +164,11 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       return 'Your account is pending approval. Chat is disabled until access is approved.';
     }
 
+  /* Commented out monthly limit check for now, but can be re-enabled once we have relavent data and API's avaliable.
     if (user.usedThisMonth >= user.monthlyLimit) {
       return 'You have reached your monthly message limit. Increase the limit in the dashboard to continue.';
     }
+  */
 
     return '';
   }

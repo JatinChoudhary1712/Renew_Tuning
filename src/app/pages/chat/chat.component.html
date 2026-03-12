@@ -135,10 +135,13 @@
         </div>
 
         <div class="flex items-center gap-3">
+          <!-- Commented out for now - will add back when we have usage tracking in place
+           
           <div class="flex items-center gap-1.5 rounded-full border border-[oklch(0.45_0.14_152_/_0.2)] bg-[oklch(0.45_0.14_152_/_0.1)] px-3 py-1">
             <span class="h-2 w-2 animate-pulse rounded-full bg-[oklch(0.45_0.14_152)]"></span>
             <span class="text-xs font-semibold tabular-nums text-[oklch(0.45_0.14_152)]">{{ messageUsageLabel }}</span>
           </div>
+          -->
           <div class="profile relative" (click)="toggleProfile()">
             <div class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[oklch(0.45_0.14_152)] text-xs font-bold text-[oklch(0.98_0.005_145)]">{{ userInitial }}</div>
             <div class="absolute right-0 top-10 z-20 w-40 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg" *ngIf="profileOpen()">
