@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   HostListener,
+  NgZone,
   OnInit,
   ViewChild,
   inject,
@@ -76,6 +77,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   private readonly appState = inject(AppStateService);
   private readonly chatApi = inject(ChatApiService);
   private readonly router = inject(Router);
+  private readonly zone = inject(NgZone);
 
   // UI state signals.
   sidebarOpen = signal(false);
@@ -85,6 +87,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   isResizingSidebar = signal(false);
   profileOpen = signal(false);
   streaming = signal(false);
+  streamingConversationId = signal<number | null>(null);
   conversationLoading = signal(false);
   showScrollToBottom = signal(false);
 
@@ -109,9 +112,12 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   typingText = '';
   private currentStream?: StreamHandle;
   private shouldAutoScroll = false;
+  private pendingScrollBehavior: ScrollBehavior = 'auto';
   private stickToBottom = true;
   private resizeStartX = 0;
   private resizeStartWidth = 224;
+  private removeResizeMoveListener?: () => void;
+  private removeResizeUpListener?: () => void;
   private readonly workflowName = 'chat_agent';
   private readonly workflowReference: WorkflowReference = {
     workflowId: '6940cd95469a2e06fe65b185',
@@ -177,6 +183,10 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     return !this.chatRestrictionMessage && !this.streaming() && !this.conversationLoading();
   }
 
+  get isStreamingActiveConversation(): boolean {
+    return this.streaming() && this.streamingConversationId() === this.activeConversationId();
+  }
+
   // Currently selected conversation (or null when starting fresh).
   get activeConversation(): Conversation | null {
     const id = this.activeConversationId();
@@ -217,6 +227,14 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     }));
   }
 
+  trackConversationGroup(_index: number, group: ConversationGroup): string {
+    return group.label;
+  }
+
+  trackConversation(_index: number, conversation: Conversation): number {
+    return conversation.id;
+  }
+
   // Used to switch between empty-state and message thread UI.
   get isEmptyChat(): boolean {
     const conversation = this.activeConversation;
@@ -230,25 +248,6 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     if (!target.closest('.profile')) {
       this.profileOpen.set(false);
     }
-  }
-
-  @HostListener('document:mousemove', ['$event'])
-  handleSidebarResize(event: MouseEvent): void {
-    if (!this.isResizingSidebar()) {
-      return;
-    }
-
-    const nextWidth = this.resizeStartWidth + (event.clientX - this.resizeStartX);
-    this.sidebarWidth.set(Math.max(180, Math.min(400, nextWidth)));
-  }
-
-  @HostListener('document:mouseup')
-  stopSidebarResize(): void {
-    if (!this.isResizingSidebar()) {
-      return;
-    }
-
-    this.isResizingSidebar.set(false);
   }
 
   toggleSidebar(): void {
@@ -272,6 +271,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     this.resizeStartX = event.clientX;
     this.resizeStartWidth = this.sidebarWidth();
     this.isResizingSidebar.set(true);
+    this.bindResizeListeners();
   }
 
   signOut(): void {
@@ -321,9 +321,12 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   async selectConversation(id: number): Promise<void> {
     this.activeConversationId.set(id);
     this.sidebarOpen.set(false);
+    this.stickToBottom = true;
+    this.showScrollToBottom.set(false);
 
     const conversation = this.conversations().find((conv) => conv.id === id);
-    if (!conversation?.backendId) {
+    if (!conversation?.backendId || this.streamingConversationId() === id) {
+      this.requestBottomScroll('auto');
       return;
     }
 
@@ -347,7 +350,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       );
       this.stickToBottom = true;
       this.showScrollToBottom.set(false);
-      this.shouldAutoScroll = true;
+      this.requestBottomScroll('auto');
     } catch {
       this.showToast('Failed to load chat.', 'error');
     } finally {
@@ -368,7 +371,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   scrollToLatest(): void {
     this.stickToBottom = true;
     this.showScrollToBottom.set(false);
-    this.scrollToBottom();
+    this.scrollToBottom('smooth');
   }
 
   // Removes a conversation and safely switches active selection.
@@ -450,7 +453,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     });
     this.stickToBottom = true;
     this.showScrollToBottom.set(false);
-    this.shouldAutoScroll = true;
+    this.requestBottomScroll('auto');
 
     if (!conversation.title || conversation.title === 'New conversation') {
       conversation.title = this.truncateTitle(text);
@@ -467,17 +470,28 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     this.currentStream?.abort();
     this.currentStream = undefined;
     this.streaming.set(false);
+    this.streamingConversationId.set(null);
     this.typingText = '';
   }
 
   // Keep the latest content visible as messages stream in.
   ngAfterViewChecked(): void {
-    if (!this.shouldAutoScroll) {
+    if (!this.shouldAutoScroll || this.conversationLoading()) {
       return;
     }
 
-    this.scrollToBottom();
+    if (this.streamingConversationId() !== null && this.streamingConversationId() !== this.activeConversationId()) {
+      this.shouldAutoScroll = false;
+      return;
+    }
+
+    const behavior = this.pendingScrollBehavior;
     this.shouldAutoScroll = false;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        this.scrollToBottom(behavior);
+      });
+    });
   }
 
   // Helper to create a new conversation object and prepend to history.
@@ -506,10 +520,11 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   // Simulated token-by-token response to mimic streaming behavior.
   private simulateStreaming(conversation: Conversation): void {
     this.streaming.set(true);
+    this.streamingConversationId.set(conversation.id);
     this.typingText = '';
     this.stickToBottom = true;
     this.showScrollToBottom.set(false);
-    this.shouldAutoScroll = true;
+    this.requestBottomScroll('auto');
     const prompt = conversation.messages[conversation.messages.length - 1]?.content ?? '';
     this.currentStream = this.chatApi.streamAssistantResponse(
       {
@@ -525,7 +540,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
         onChunk: (chunk) => {
           this.typingText += chunk;
           if (this.stickToBottom) {
-            this.shouldAutoScroll = true;
+            this.requestBottomScroll('auto');
           }
         },
         onDone: (fullText) => {
@@ -533,6 +548,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
         },
         onError: () => {
           this.streaming.set(false);
+          this.streamingConversationId.set(null);
           this.typingText = '';
           this.currentStream = undefined;
           this.showToast('Failed to stream assistant response.', 'error');
@@ -545,6 +561,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   private async finishStream(chatId: number, prompt: string, response: string): Promise<void> {
     this.currentStream = undefined;
     this.streaming.set(false);
+    this.streamingConversationId.set(null);
 
     const conversation = this.conversations().find((conv) => conv.id === chatId);
     if (!conversation) {
@@ -563,7 +580,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       time: new Date()
     });
     if (this.stickToBottom) {
-      this.shouldAutoScroll = true;
+      this.requestBottomScroll('auto');
     }
 
     this.typingText = '';
@@ -576,7 +593,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   }
 
   // Scroll message pane to the latest message/typing state.
-  private scrollToBottom(): void {
+  private scrollToBottom(behavior: ScrollBehavior = 'auto'): void {
     if (!this.scrollContainer?.nativeElement) {
       return;
     }
@@ -584,8 +601,13 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     const el = this.scrollContainer.nativeElement;
     el.scrollTo({
       top: el.scrollHeight,
-      behavior: 'smooth'
+      behavior
     });
+  }
+
+  private requestBottomScroll(behavior: ScrollBehavior = 'auto'): void {
+    this.pendingScrollBehavior = behavior;
+    this.shouldAutoScroll = true;
   }
 
   private isNearBottom(element: HTMLDivElement): boolean {
@@ -679,6 +701,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   private async syncConversationUpdate(conversation: Conversation): Promise<void> {
     const payload: UpdateConversationRequest = {
       aiConversationId: conversation.backendId,
+      name: conversation.title,
       chats: this.buildChatPayload(conversation),
       workflow_name: this.workflowName
     };
@@ -734,5 +757,40 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       content: raw.content ?? '',
       time: new Date(raw.createdAt ?? Date.now())
     };
+  }
+
+  private bindResizeListeners(): void {
+    this.cleanupResizeListeners();
+
+    this.zone.runOutsideAngular(() => {
+      const handleMove = (event: MouseEvent) => {
+        const nextWidth = this.resizeStartWidth + (event.clientX - this.resizeStartX);
+        const clampedWidth = Math.max(180, Math.min(400, nextWidth));
+
+        this.zone.run(() => {
+          this.sidebarWidth.set(clampedWidth);
+        });
+      };
+
+      const handleUp = () => {
+        this.zone.run(() => {
+          this.isResizingSidebar.set(false);
+        });
+        this.cleanupResizeListeners();
+      };
+
+      document.addEventListener('mousemove', handleMove);
+      document.addEventListener('mouseup', handleUp, { once: true });
+
+      this.removeResizeMoveListener = () => document.removeEventListener('mousemove', handleMove);
+      this.removeResizeUpListener = () => document.removeEventListener('mouseup', handleUp);
+    });
+  }
+
+  private cleanupResizeListeners(): void {
+    this.removeResizeMoveListener?.();
+    this.removeResizeUpListener?.();
+    this.removeResizeMoveListener = undefined;
+    this.removeResizeUpListener = undefined;
   }
 }

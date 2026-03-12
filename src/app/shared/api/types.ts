@@ -102,6 +102,7 @@ export interface ConversationChatEntry {
 
 export interface UpdateConversationRequest {
   aiConversationId?: string;
+  name?: string;
   chats: ConversationChatEntry[];
   workflow_name: string;
 }

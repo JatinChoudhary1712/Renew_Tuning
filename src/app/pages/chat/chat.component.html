@@ -60,19 +60,19 @@
           No conversations yet
         </div>
 
-        <div *ngFor="let group of groupedConversations" class="mb-1">
+        <div *ngFor="let group of groupedConversations; trackBy: trackConversationGroup" class="mb-1">
           <div class="mb-2 flex items-center justify-between px-1 text-xs uppercase tracking-wide text-white/45">
             <span>{{ group.label }}</span>
             <span>{{ group.conversations.length }}</span>
           </div>
 
           <div
-            *ngFor="let conv of group.conversations"
-            class="mb-1 flex items-center gap-1 rounded-lg px-1"
-            [ngClass]="{ 'bg-white/15': conv.id === activeConversationId() }"
+            *ngFor="let conv of group.conversations; trackBy: trackConversation"
+            class="mb-1 flex items-center gap-1 rounded-lg px-1 transition-colors"
+            [ngClass]="conv.id === activeConversationId() ? 'bg-white/15' : 'hover:bg-white/10'"
           >
             <button
-              class="min-w-0 flex-1 rounded-md px-2 py-2 text-left hover:bg-white/10"
+              class="min-w-0 flex-1 rounded-md px-2 py-2 text-left"
               (click)="selectConversation(conv.id)"
             >
               <span class="flex items-center gap-2">
@@ -83,7 +83,7 @@
             </button>
 
             <button
-              class="inline-flex h-8 w-8 items-center justify-center rounded-md text-white/40 hover:bg-red-500/20 hover:text-red-300"
+              class="inline-flex h-8 w-8 items-center justify-center rounded-md text-white/55 transition-colors hover:bg-red-500/20 hover:text-red-300"
               type="button"
               (click)="openDeleteModal(conv.id)"
               aria-label="Delete conversation"
@@ -166,50 +166,61 @@
       </div>
     </header>
 
-    <div
-      class="flex-1 overflow-y-auto px-4 py-6 bg-[oklch(0.98_0.005_145)]"
-      #scrollContainer
-      *ngIf="!isEmptyChat; else emptyState"
-      (scroll)="onScroll()"
-    >
-      <div *ngFor="let msg of activeConversation?.messages" class="mb-4">
-        <div class="flex items-start gap-2" [class.justify-end]="msg.role === 'user'">
-          <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[oklch(0.45_0.14_152_/_0.12)] text-[oklch(0.45_0.14_152)]" *ngIf="msg.role === 'assistant'">
-            <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
-          </div>
-
-          <div
-            class="max-w-[72%] rounded-2xl border px-4 py-2 text-sm leading-6"
-            [ngClass]="
-              msg.role === 'assistant'
-                ? 'bg-white border-[oklch(0.90_0.03_148)] text-[oklch(0.18_0.03_150)]'
-                : 'bg-[oklch(0.45_0.14_152)] border-[oklch(0.45_0.14_152)] text-[oklch(0.98_0.005_145)]'
-            "
-          >
-            <app-markdown-renderer *ngIf="msg.role === 'assistant'; else plainUserMessage" [content]="msg.content" />
-            <ng-template #plainUserMessage>{{ msg.content }}</ng-template>
-          </div>
-
-          <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[oklch(0.45_0.14_152)] text-xs font-bold text-[oklch(0.98_0.005_145)]" *ngIf="msg.role === 'user'">{{ userInitial }}</div>
+    <div *ngIf="conversationLoading(); else conversationContent" class="flex flex-1 items-center justify-center bg-[oklch(0.98_0.005_145)] px-6 py-8">
+      <div class="flex flex-col items-center gap-3 text-center">
+        <div class="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[oklch(0.90_0.03_148)] bg-white shadow-sm">
+          <span class="h-5 w-5 animate-spin rounded-full border-2 border-[oklch(0.45_0.14_152_/_0.25)] border-t-[oklch(0.45_0.14_152)]"></span>
         </div>
-
-        <div class="mt-1 text-xs text-slate-500" [class.text-right]="msg.role === 'user'">{{ msg.time | date:'shortTime' }}</div>
-      </div>
-
-      <div *ngIf="streaming()" class="flex items-start gap-2">
-        <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[oklch(0.45_0.14_152_/_0.12)] text-[oklch(0.45_0.14_152)]">
-          <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
-        </div>
-        <div class="max-w-[72%] rounded-2xl border border-slate-300 bg-white px-4 py-2 text-sm leading-6">
-          <app-markdown-renderer [content]="typingText" />
-          <div class="mt-2 flex gap-1">
-            <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.3s]"></span>
-            <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.15s]"></span>
-            <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500"></span>
-          </div>
-        </div>
+        <div class="text-sm font-medium text-slate-700">Loading conversation...</div>
       </div>
     </div>
+
+    <ng-template #conversationContent>
+      <div
+        class="flex-1 overflow-y-auto px-4 py-6 bg-[oklch(0.98_0.005_145)]"
+        #scrollContainer
+        *ngIf="!isEmptyChat; else emptyState"
+        (scroll)="onScroll()"
+      >
+        <div *ngFor="let msg of activeConversation?.messages" class="mb-4">
+          <div class="flex items-start gap-2" [class.justify-end]="msg.role === 'user'">
+            <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[oklch(0.45_0.14_152_/_0.12)] text-[oklch(0.45_0.14_152)]" *ngIf="msg.role === 'assistant'">
+              <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
+            </div>
+
+            <div
+              class="max-w-[72%] rounded-2xl border px-4 py-2 text-sm leading-6"
+              [ngClass]="
+                msg.role === 'assistant'
+                  ? 'bg-white border-[oklch(0.90_0.03_148)] text-[oklch(0.18_0.03_150)]'
+                  : 'bg-[oklch(0.45_0.14_152)] border-[oklch(0.45_0.14_152)] text-[oklch(0.98_0.005_145)]'
+              "
+            >
+              <app-markdown-renderer *ngIf="msg.role === 'assistant'; else plainUserMessage" [content]="msg.content" />
+              <ng-template #plainUserMessage>{{ msg.content }}</ng-template>
+            </div>
+
+            <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[oklch(0.45_0.14_152)] text-xs font-bold text-[oklch(0.98_0.005_145)]" *ngIf="msg.role === 'user'">{{ userInitial }}</div>
+          </div>
+
+          <div class="mt-1 text-xs text-slate-500" [class.text-right]="msg.role === 'user'">{{ msg.time | date:'shortTime' }}</div>
+        </div>
+
+        <div *ngIf="isStreamingActiveConversation" class="flex items-start gap-2">
+          <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[oklch(0.45_0.14_152_/_0.12)] text-[oklch(0.45_0.14_152)]">
+            <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
+          </div>
+          <div class="max-w-[72%] rounded-2xl border border-slate-300 bg-white px-4 py-2 text-sm leading-6">
+            <app-markdown-renderer [content]="typingText" />
+            <div class="mt-2 flex gap-1">
+              <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.3s]"></span>
+              <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.15s]"></span>
+              <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </ng-template>
 
     <ng-template #emptyState>
       <div class="flex flex-1 flex-col items-center justify-center px-6 py-8 text-center">
