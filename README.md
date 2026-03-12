@@ -163,7 +163,7 @@ Chat backend flow now live:
 - `src/app/shared/app-state.service.ts`
 - `src/app/shared/auth.guard.ts`
 - `src/app/shared/guest.guard.ts`
-- `src/app/pages/sign-in.component.ts`
+- `src/app/pages/sign-in.component.ts` 
 
 ### Add a new route
 1. Add standalone page component in `src/app/pages/`
