@@ -3,21 +3,20 @@ import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AppStateService } from '../shared/app-state.service';
-import { Leaf, LucideAngularModule } from 'lucide-angular';
 import { AuthApiService } from '../shared/api/auth-api.service';
 
 @Component({
   standalone: true,
   selector: 'app-sign-in',
-  imports: [ReactiveFormsModule, CommonModule, RouterLink, LucideAngularModule],
+  imports: [ReactiveFormsModule, CommonModule, RouterLink],
   template: `
     <div class="flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 to-emerald-50 p-4">
       <div class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-lg" [class.animate-pulse]="loading()">
         <div class="mb-5 text-center">
-          <div class="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-            <lucide-icon [img]="leafIcon" [size]="22" />
+          <div class="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100">
+            <img src="renew-favicon.ico" alt="ReNew Global" class="h-7 w-7 object-contain" />
           </div>
-          <h2 class="text-2xl font-bold">Renew Global</h2>
+          <h2 class="text-2xl font-bold">ReNew Global</h2>
           <p class="mt-1 text-sm text-slate-500">Sign in to continue</p>
         </div>
 
@@ -57,7 +56,6 @@ import { AuthApiService } from '../shared/api/auth-api.service';
   `
 })
 export class SignInComponent {
-  readonly leafIcon = Leaf;
   // Reactive form containing login credentials.
   form: any;
 

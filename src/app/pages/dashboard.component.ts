@@ -2,12 +2,11 @@ import { Component, inject, signal } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppStateService, AppUser } from '../shared/app-state.service';
-import { Leaf, LucideAngularModule } from 'lucide-angular';
 
 @Component({
   standalone: true,
   selector: 'app-dashboard',
-  imports: [NgFor, NgIf, FormsModule, LucideAngularModule],
+  imports: [NgFor, NgIf, FormsModule],
   template: `
     <div class="min-h-screen bg-[oklch(0.98_0.005_145)]">
       <header class="sticky top-0 z-10 border-b border-[oklch(0.90_0.03_148)] bg-[oklch(0.98_0.005_145)]/95 backdrop-blur">
@@ -16,10 +15,10 @@ import { Leaf, LucideAngularModule } from 'lucide-angular';
             <a class="text-sm text-[oklch(0.48_0.04_150)] hover:text-[oklch(0.18_0.03_150)]" href="/chat">← Back to chat</a>
             <div class="hidden h-5 w-px bg-[oklch(0.90_0.03_148)] sm:block"></div>
             <div class="flex items-center gap-2">
-              <div class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[oklch(0.45_0.14_152)] text-[oklch(0.98_0.005_145)]">
-                <lucide-icon [img]="leafIcon" [size]="16" />
+              <div class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[oklch(0.45_0.14_152)] p-1">
+                <img src="renew-favicon.ico" alt="ReNew Global" class="h-5 w-5 object-contain" />
               </div>
-              <span class="text-sm font-semibold text-[oklch(0.18_0.03_150)]">Renew Global</span>
+              <span class="text-sm font-semibold text-[oklch(0.18_0.03_150)]">ReNew Global</span>
             </div>
           </div>
         </div>
@@ -174,7 +173,6 @@ import { Leaf, LucideAngularModule } from 'lucide-angular';
   `
 })
 export class DashboardComponent {
-  readonly leafIcon = Leaf;
   private readonly appState = inject(AppStateService);
 
   users = this.appState.users;

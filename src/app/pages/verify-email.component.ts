@@ -2,19 +2,19 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Leaf, LucideAngularModule } from 'lucide-angular';
 import { AuthApiService } from '../shared/api/auth-api.service';
+import { AppStateService } from '../shared/app-state.service';
 
 @Component({
   standalone: true,
   selector: 'app-verify-email',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, LucideAngularModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink],
   template: `
     <div class="flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 to-emerald-50 p-4">
       <div class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-lg">
         <div class="mb-5 text-center">
-          <div class="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-            <lucide-icon [img]="leafIcon" [size]="22" />
+          <div class="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100">
+            <img src="renew-favicon.ico" alt="ReNew Global" class="h-7 w-7 object-contain" />
           </div>
           <h2 class="text-2xl font-bold">Verify your account</h2>
           <p class="mt-1 text-sm text-slate-500">Set your password to activate the account from your email link.</p>
@@ -77,10 +77,10 @@ import { AuthApiService } from '../shared/api/auth-api.service';
   `
 })
 export class VerifyEmailComponent {
-  readonly leafIcon = Leaf;
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly authApi = inject(AuthApiService);
+  private readonly appState = inject(AppStateService);
   private readonly router = inject(Router);
 
   readonly token = computed(() => this.route.snapshot.queryParamMap.get('token') ?? '');
@@ -117,19 +117,40 @@ export class VerifyEmailComponent {
       return;
     }
 
+    const password = this.form.value.password!;
     this.loading.set(true);
     this.errorMessage.set('');
     this.successMessage.set('');
 
     this.authApi.verifyEmail({
       token: this.token(),
-      password: this.form.value.password!,
+      password,
       confirmPassword: this.form.value.confirmPassword!
     }).subscribe({
       next: (response) => {
-        this.loading.set(false);
-        this.successMessage.set(response.message || 'Email verified successfully.');
-        window.setTimeout(() => this.router.navigate(['/signin']), 1200);
+        const email = response.data?.user?.email?.trim().toLowerCase();
+        if (!email) {
+          this.loading.set(false);
+          this.errorMessage.set('Account verified, but automatic sign-in is unavailable. Redirecting to sign in.');
+          window.setTimeout(() => this.router.navigate(['/signin']), 1400);
+          return;
+        }
+
+        this.authApi.signIn({
+          email,
+          password
+        }).subscribe({
+          next: (loginResponse) => {
+            this.loading.set(false);
+            this.appState.setAuthenticatedUser(loginResponse.data.user, loginResponse.data.token);
+            this.router.navigate(['/']);
+          },
+          error: () => {
+            this.loading.set(false);
+            this.errorMessage.set('Account verified. Please sign in with your new password.');
+            window.setTimeout(() => this.router.navigate(['/signin']), 1400);
+          }
+        });
       },
       error: (error) => {
         this.loading.set(false);

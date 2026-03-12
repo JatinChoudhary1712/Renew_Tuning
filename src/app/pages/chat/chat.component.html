@@ -18,9 +18,9 @@
         (click)="goHome()"
       >
         <div class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-white/15">
-          <lucide-icon [img]="leafIcon" [size]="14" class="text-emerald-300" />
+          <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
         </div>
-        <div class="truncate text-sm font-semibold">Renew Global</div>
+        <div class="truncate text-sm font-semibold">ReNew Global</div>
       </button>
       <button
         class="inline-flex h-8 w-8 items-center justify-center rounded-md text-white/80 hover:bg-white/10"
@@ -159,15 +159,20 @@
       </div>
 
       <div class="border-t border-[oklch(0.90_0.03_148)] bg-[oklch(0.94_0.02_148)] px-3 py-1 text-center text-xs font-medium text-[oklch(0.45_0.14_152)]">
-        Renew Global AI may produce inaccurate information. Verify important financial data.
+        ReNew Global AI may produce inaccurate information. Verify important financial data.
       </div>
     </header>
 
-    <div class="flex-1 overflow-y-auto px-4 py-6 bg-[oklch(0.98_0.005_145)]" #scrollContainer *ngIf="!isEmptyChat; else emptyState">
+    <div
+      class="flex-1 overflow-y-auto px-4 py-6 bg-[oklch(0.98_0.005_145)]"
+      #scrollContainer
+      *ngIf="!isEmptyChat; else emptyState"
+      (scroll)="onScroll()"
+    >
       <div *ngFor="let msg of activeConversation?.messages" class="mb-4">
         <div class="flex items-start gap-2" [class.justify-end]="msg.role === 'user'">
           <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[oklch(0.45_0.14_152_/_0.12)] text-[oklch(0.45_0.14_152)]" *ngIf="msg.role === 'assistant'">
-            <lucide-icon [img]="leafIcon" [size]="14" />
+            <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
           </div>
 
           <div
@@ -178,7 +183,8 @@
                 : 'bg-[oklch(0.45_0.14_152)] border-[oklch(0.45_0.14_152)] text-[oklch(0.98_0.005_145)]'
             "
           >
-            <div [innerHTML]="msg.role === 'assistant' ? renderMarkdown(msg.content) : msg.content"></div>
+            <app-markdown-renderer *ngIf="msg.role === 'assistant'; else plainUserMessage" [content]="msg.content" />
+            <ng-template #plainUserMessage>{{ msg.content }}</ng-template>
           </div>
 
           <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[oklch(0.45_0.14_152)] text-xs font-bold text-[oklch(0.98_0.005_145)]" *ngIf="msg.role === 'user'">{{ userInitial }}</div>
@@ -189,10 +195,10 @@
 
       <div *ngIf="streaming()" class="flex items-start gap-2">
         <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[oklch(0.45_0.14_152_/_0.12)] text-[oklch(0.45_0.14_152)]">
-          <lucide-icon [img]="leafIcon" [size]="14" />
+          <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
         </div>
         <div class="max-w-[72%] rounded-2xl border border-slate-300 bg-white px-4 py-2 text-sm leading-6">
-          <div [innerHTML]="renderMarkdown(typingText)"></div>
+          <app-markdown-renderer [content]="typingText" />
           <div class="mt-2 flex gap-1">
             <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.3s]"></span>
             <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.15s]"></span>
@@ -205,9 +211,9 @@
     <ng-template #emptyState>
       <div class="flex flex-1 flex-col items-center justify-center px-6 py-8 text-center">
         <div class="mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[oklch(0.45_0.14_152_/_0.1)] text-[oklch(0.45_0.14_152)]">
-          <lucide-icon [img]="leafIcon" [size]="24" />
+          <img src="renew-favicon.ico" alt="ReNew Global" class="h-8 w-8 object-contain" />
         </div>
-        <h2 class="text-3xl font-bold text-slate-800">Renew Global AI Advisor</h2>
+        <h2 class="text-3xl font-bold text-slate-800">ReNew Global AI Advisor</h2>
         <p class="mt-3 max-w-xl text-sm text-slate-600">Ask about renewable energy finance, SPV models, project returns, and more.</p>
 
         <div class="mt-6 grid w-full max-w-xl grid-cols-1 gap-2 md:grid-cols-2">
@@ -223,7 +229,20 @@
       </div>
     </ng-template>
 
-    <div class="border-t border-[oklch(0.90_0.03_148)] bg-[oklch(0.98_0.005_145)] px-3 py-3">
+    <div class="relative border-t border-[oklch(0.90_0.03_148)] bg-[oklch(0.98_0.005_145)] px-3 py-3">
+      <button
+        *ngIf="showScrollToBottom()"
+        type="button"
+        class="absolute -top-5 right-6 inline-flex h-10 w-10 animate-[scroll-pill-in_180ms_ease-out] items-center justify-center rounded-full border border-[oklch(0.90_0.03_148)] bg-white text-[oklch(0.45_0.14_152)] shadow-md transition hover:-translate-y-0.5 hover:bg-[oklch(0.94_0.02_148)]"
+        (click)="scrollToLatest()"
+        aria-label="Scroll to latest message"
+      >
+        <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14" />
+          <path d="m19 12-7 7-7-7" />
+        </svg>
+      </button>
+
       <div class="mx-auto max-w-3xl" *ngIf="chatRestrictionMessage">
         <div class="mb-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           {{ chatRestrictionMessage }}

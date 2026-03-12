@@ -1,20 +1,19 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { Leaf, LucideAngularModule } from 'lucide-angular';
+import { RouterLink } from '@angular/router';
 import { AuthApiService } from '../shared/api/auth-api.service';
 
 @Component({
   standalone: true,
   selector: 'app-register',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, LucideAngularModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink],
   template: `
     <div class="flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 to-emerald-50 p-4">
       <div class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-lg">
         <div class="mb-5 text-center">
-          <div class="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-            <lucide-icon [img]="leafIcon" [size]="22" />
+          <div class="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100">
+            <img src="renew-favicon.ico" alt="ReNew Global" class="h-7 w-7 object-contain" />
           </div>
           <h2 class="text-2xl font-bold">Create account</h2>
           <p class="mt-1 text-sm text-slate-500">Enter your name and work email to get started.</p>
@@ -68,10 +67,8 @@ import { AuthApiService } from '../shared/api/auth-api.service';
   `
 })
 export class RegisterComponent {
-  readonly leafIcon = Leaf;
   private readonly fb = inject(FormBuilder);
   private readonly authApi = inject(AuthApiService);
-  private readonly router = inject(Router);
 
   readonly form = this.fb.group({
     fullName: ['', Validators.required],
@@ -107,7 +104,7 @@ export class RegisterComponent {
       next: (response) => {
         this.loading.set(false);
         this.successMessage.set(response.message || 'Registration request submitted. Check your email.');
-        window.setTimeout(() => this.router.navigate(['/signin']), 1200);
+        this.form.reset();
       },
       error: (error) => {
         this.loading.set(false);

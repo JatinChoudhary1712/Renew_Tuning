@@ -29,10 +29,10 @@ import {
             [class.translate-x-0]="animateReady()"
             [class.opacity-100]="animateReady()"
           >
-            <div class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[oklch(0.45_0.14_152)] text-sm text-white">
-              <lucide-icon [img]="leafIcon" [size]="18" class="text-[oklch(0.98_0.005_145)]" />
+            <div class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[oklch(0.45_0.14_152)] p-1">
+              <img src="renew-favicon.ico" alt="ReNew Global" class="h-6 w-6 object-contain" />
             </div>
-            <span class="text-lg font-bold leading-none tracking-tight text-slate-900">Renew Global</span>
+            <span class="text-lg font-bold leading-none tracking-tight text-slate-900">ReNew Global</span>
           </div>
         </div>
       </header>
@@ -63,7 +63,7 @@ import {
             [class.opacity-100]="animateReady()"
           >
             Ask questions about EBITDA, cashflows, leverage ratios, project returns,
-            and debt schedules powered by Renew Global's SPV data.
+            and debt schedules powered by ReNew Global's SPV data.
           </p>
         </div>
 
@@ -148,10 +148,10 @@ import {
       <footer class="relative z-10 border-t border-[oklch(0.90_0.03_148)] bg-white/60">
         <div class="mx-auto flex h-14 max-w-5xl items-center justify-between px-2 text-sm text-slate-600">
           <span class="inline-flex items-center gap-2">
-            <lucide-icon [img]="leafIcon" [size]="14" class="text-[oklch(0.45_0.14_152)]" />
-            Renew Global
+            <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
+            ReNew Global
           </span>
-          <span>© 2026 Renew Global. All rights reserved.</span>
+          <span>© 2026 ReNew Global. All rights reserved.</span>
         </div>
       </footer>
     </div>

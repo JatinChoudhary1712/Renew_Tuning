@@ -77,7 +77,7 @@ export interface SignInData {
 export type SignInResponse = ApiResponse<SignInData>;
 export type MeResponse = ApiResponse<SignInData>;
 export type RegisterResponse = ApiResponse<Record<string, unknown>>;
-export type VerifyEmailResponse = ApiResponse<Record<string, unknown>>;
+export type VerifyEmailResponse = ApiResponse<SignInData>;
 
 export interface CreateConversationRequest {
   name: string;

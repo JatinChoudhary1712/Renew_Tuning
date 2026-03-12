@@ -9,14 +9,12 @@ import {
   signal
 } from '@angular/core';
 import { DatePipe, NgClass, NgFor, NgIf } from '@angular/common';
-import { marked } from 'marked';
 import { firstValueFrom } from 'rxjs';
 import { AppStateService } from '../../shared/app-state.service';
 import { Router } from '@angular/router';
 import {
   ChevronLeft,
   ChevronRight,
-  Leaf,
   LucideAngularModule,
   Menu,
   MessageSquare,
@@ -36,6 +34,7 @@ import {
   UpdateConversationRequest,
   WorkflowReference
 } from '../../shared/api/types';
+import { MarkdownRendererComponent } from '../../shared/markdown-renderer.component';
 
 // Single chat message inside a conversation thread.
 interface Message {
@@ -68,7 +67,7 @@ interface ToastMessage {
 @Component({
   standalone: true,
   selector: 'app-chat',
-  imports: [NgFor, NgIf, NgClass, DatePipe, LucideAngularModule],
+  imports: [NgFor, NgIf, NgClass, DatePipe, LucideAngularModule, MarkdownRendererComponent],
   templateUrl: './chat.component.html'
 })
 export class ChatComponent implements AfterViewChecked, OnInit {
@@ -87,6 +86,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   profileOpen = signal(false);
   streaming = signal(false);
   conversationLoading = signal(false);
+  showScrollToBottom = signal(false);
 
   // Chat data state.
   conversations = signal<Conversation[]>([]);
@@ -108,6 +108,8 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
   typingText = '';
   private currentStream?: StreamHandle;
+  private shouldAutoScroll = false;
+  private stickToBottom = true;
   private resizeStartX = 0;
   private resizeStartWidth = 224;
   private readonly workflowName = 'chat_agent';
@@ -116,7 +118,6 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     name: 'Chat Assistant',
     value: 'chat_agent'
   };
-  readonly leafIcon = Leaf;
   readonly menuIcon = Menu;
   readonly messageSquareIcon = MessageSquare;
   readonly trash2Icon = Trash2;
@@ -216,7 +217,8 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
   // Used to switch between empty-state and message thread UI.
   get isEmptyChat(): boolean {
-    return this.activeConversation === null;
+    const conversation = this.activeConversation;
+    return conversation === null || conversation.messages.length === 0;
   }
 
   // Closes profile menu when clicking outside the avatar/dropdown.
@@ -281,11 +283,6 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     this.router.navigate(['/']);
   }
 
-  // Shared markdown renderer for assistant responses.
-  renderMarkdown(text: string): string {
-    return marked.parse(text, { async: false }) as string;
-  }
-
   updateSearch(value: string): void {
     this.searchQuery.set(value);
   }
@@ -346,11 +343,30 @@ export class ChatComponent implements AfterViewChecked, OnInit {
             : item
         )
       );
+      this.stickToBottom = true;
+      this.showScrollToBottom.set(false);
+      this.shouldAutoScroll = true;
     } catch {
       this.showToast('Failed to load chat.', 'error');
     } finally {
       this.conversationLoading.set(false);
     }
+  }
+
+  onScroll(): void {
+    if (!this.scrollContainer?.nativeElement) {
+      return;
+    }
+
+    const isNearBottom = this.isNearBottom(this.scrollContainer.nativeElement);
+    this.stickToBottom = isNearBottom;
+    this.showScrollToBottom.set(!isNearBottom);
+  }
+
+  scrollToLatest(): void {
+    this.stickToBottom = true;
+    this.showScrollToBottom.set(false);
+    this.scrollToBottom();
   }
 
   // Removes a conversation and safely switches active selection.
@@ -430,6 +446,9 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       content: text,
       time: new Date()
     });
+    this.stickToBottom = true;
+    this.showScrollToBottom.set(false);
+    this.shouldAutoScroll = true;
 
     if (!conversation.title || conversation.title === 'New conversation') {
       conversation.title = this.truncateTitle(text);
@@ -451,9 +470,12 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
   // Keep the latest content visible as messages stream in.
   ngAfterViewChecked(): void {
-    if (this.activeConversation || this.streaming()) {
-      this.scrollToBottom();
+    if (!this.shouldAutoScroll) {
+      return;
     }
+
+    this.scrollToBottom();
+    this.shouldAutoScroll = false;
   }
 
   // Helper to create a new conversation object and prepend to history.
@@ -483,6 +505,9 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   private simulateStreaming(conversation: Conversation): void {
     this.streaming.set(true);
     this.typingText = '';
+    this.stickToBottom = true;
+    this.showScrollToBottom.set(false);
+    this.shouldAutoScroll = true;
     const prompt = conversation.messages[conversation.messages.length - 1]?.content ?? '';
     this.currentStream = this.chatApi.streamAssistantResponse(
       {
@@ -497,6 +522,9 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       {
         onChunk: (chunk) => {
           this.typingText += chunk;
+          if (this.stickToBottom) {
+            this.shouldAutoScroll = true;
+          }
         },
         onDone: (fullText) => {
           void this.finishStream(conversation.id, prompt, fullText);
@@ -532,6 +560,9 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       content: response,
       time: new Date()
     });
+    if (this.stickToBottom) {
+      this.shouldAutoScroll = true;
+    }
 
     this.typingText = '';
 
@@ -549,7 +580,15 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     }
 
     const el = this.scrollContainer.nativeElement;
-    el.scrollTop = el.scrollHeight;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: 'smooth'
+    });
+  }
+
+  private isNearBottom(element: HTMLDivElement): boolean {
+    const threshold = 96;
+    return element.scrollHeight - element.scrollTop - element.clientHeight <= threshold;
   }
 
   // After send, collapse composer back to single-line height.
