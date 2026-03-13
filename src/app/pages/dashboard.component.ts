@@ -15,8 +15,8 @@ import { AppStateService, AppUser } from '../shared/app-state.service';
             <a class="text-sm text-[oklch(0.48_0.04_150)] hover:text-[oklch(0.18_0.03_150)]" href="/chat">← Back to chat</a>
             <div class="hidden h-5 w-px bg-[oklch(0.90_0.03_148)] sm:block"></div>
             <div class="flex items-center gap-2">
-              <div class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[oklch(0.45_0.14_152)] p-1">
-                <img src="renew-favicon.ico" alt="ReNew Global" class="h-5 w-5 object-contain" />
+              <div class="inline-flex h-9 w-16 items-center justify-center rounded-lg bg-[oklch(0.45_0.14_152)] px-2">
+                <img src="https://dg4e57nn4fnta.cloudfront.net/logos/ReNew.svg" alt="ReNew Global" class="h-10 w-25 object-contain" />
               </div>
               <span class="text-sm font-semibold text-[oklch(0.18_0.03_150)]">ReNew Global</span>
             </div>

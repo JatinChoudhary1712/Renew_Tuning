@@ -124,6 +124,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     name: 'Chat Assistant',
     value: 'chat_agent'
   };
+  readonly brandIconUrl = 'https://dg4e57nn4fnta.cloudfront.net/logos/ReNew.svg';
   readonly menuIcon = Menu;
   readonly messageSquareIcon = MessageSquare;
   readonly trash2Icon = Trash2;

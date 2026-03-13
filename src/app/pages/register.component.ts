@@ -12,8 +12,8 @@ import { AuthApiService } from '../shared/api/auth-api.service';
     <div class="flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 to-emerald-50 p-4">
       <div class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-lg">
         <div class="mb-5 text-center">
-          <div class="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100">
-            <img src="renew-favicon.ico" alt="ReNew Global" class="h-7 w-7 object-contain" />
+          <div class="mx-auto mb-3 inline-flex h-16 w-28 items-center justify-center">
+            <img src="https://dg4e57nn4fnta.cloudfront.net/logos/ReNew.svg" alt="ReNew Global" class="h-10 w-full object-contain" />
           </div>
           <h2 class="text-2xl font-bold">Create account</h2>
           <p class="mt-1 text-sm text-slate-500">Enter your name and work email to get started.</p>

@@ -25,14 +25,10 @@ import {
       <header class="relative z-10 border-b border-emerald-100/70 bg-white/70 backdrop-blur">
         <div class="mx-auto flex h-16 max-w-5xl items-center px-2">
           <div
-            class="flex -translate-x-2 items-center gap-2.5 opacity-0 transition-all duration-500"
-            [class.translate-x-0]="animateReady()"
+            class="flex items-center gap-2.5 opacity-0 transition-all duration-500"
             [class.opacity-100]="animateReady()"
           >
-            <div class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[oklch(0.45_0.14_152)] p-1">
-              <img src="renew-favicon.ico" alt="ReNew Global" class="h-6 w-6 object-contain" />
-            </div>
-            <span class="text-lg font-bold leading-none tracking-tight text-slate-900">ReNew Global</span>
+            <img [src]="brandIconUrl" alt="ReNew Global" class="h-10 w-25 object-contain" />
           </div>
         </div>
       </header>
@@ -147,9 +143,8 @@ import {
 
       <footer class="relative z-10 border-t border-[oklch(0.90_0.03_148)] bg-white/60">
         <div class="mx-auto flex h-14 max-w-5xl items-center justify-between px-2 text-sm text-slate-600">
-          <span class="inline-flex items-center gap-2">
-            <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
-            ReNew Global
+          <span class="inline-flex items-center">
+            <img [src]="brandIconUrl" alt="ReNew Global" class="h-6 w-20 object-contain" />
           </span>
           <span>© 2026 ReNew Global. All rights reserved.</span>
         </div>
@@ -158,6 +153,7 @@ import {
   `
 })
 export class LandingComponent implements AfterViewInit {
+  readonly brandIconUrl = 'https://dg4e57nn4fnta.cloudfront.net/logos/ReNew.svg';
   readonly leafIcon = Leaf;
   readonly messageCircleIcon = MessageCircle;
   readonly trendingUpIcon = TrendingUp;
