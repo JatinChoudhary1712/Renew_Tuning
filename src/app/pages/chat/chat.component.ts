@@ -310,11 +310,11 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     const conversation = this.createConversation('New conversation');
     this.activeConversationId.set(conversation.id);
     this.sidebarOpen.set(false);
-    try {
-      await this.ensureRemoteConversation(conversation);
-    } catch {
-      return;
-    }
+    // try {
+    //   await this.ensureRemoteConversation(conversation);
+    // } catch {
+    //   return;
+    // } Will Only be calling New Chat when User sends their First Message So we are removing this.
     this.showToast('New chat created.');
   }
 
