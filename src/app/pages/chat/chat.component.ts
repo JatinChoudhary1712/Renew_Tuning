@@ -16,6 +16,7 @@ import { Router } from '@angular/router';
 import {
   ChevronLeft,
   ChevronRight,
+  Copy,
   LucideAngularModule,
   Menu,
   MessageSquare,
@@ -100,6 +101,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   draftMessage = signal('');
   pendingDeleteConversationId = signal<number | null>(null);
   toasts = signal<ToastMessage[]>([]);
+  copiedMessageId = signal<number | null>(null);
 
   // Empty-state quick prompts.
   readonly suggestions = [
@@ -133,6 +135,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   readonly squareIcon = Square;
   readonly chevronLeftIcon = ChevronLeft;
   readonly chevronRightIcon = ChevronRight;
+  readonly copyIcon = Copy;
 
   ngOnInit(): void {
     void this.loadConversationHistory();
@@ -290,6 +293,47 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     this.searchQuery.set(value);
   }
 
+  formatMessageTime(time: Date): string {
+    const messageDate = new Date(time);
+    const now = new Date();
+    const messageDay = new Date(messageDate.getFullYear(), messageDate.getMonth(), messageDate.getDate());
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.round((today.getTime() - messageDay.getTime()) / 86400000);
+    const clock = new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      minute: '2-digit'
+    }).format(messageDate);
+
+    if (diffDays === 0) {
+      return `today at ${clock}`;
+    }
+
+    if (diffDays === 1) {
+      return `yesterday at ${clock}`;
+    }
+
+    const dayLabel = new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric'
+    }).format(messageDate);
+
+    return `${dayLabel} at ${clock}`;
+  }
+
+  async copyMessage(message: Message): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      this.copiedMessageId.set(message.id);
+      window.setTimeout(() => {
+        if (this.copiedMessageId() === message.id) {
+          this.copiedMessageId.set(null);
+        }
+      }, 1800);
+    } catch {
+      this.showToast('Failed to copy message.', 'error');
+    }
+  }
+
   // Auto-grow textarea up to a max height while typing.
   onTextareaInput(event: Event): void {
     const target = event.target as HTMLTextAreaElement;
@@ -305,17 +349,17 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     }
   }
 
-  // Creates a blank conversation and opens it.
+  // Opens a fresh empty state. A sidebar conversation is created only after the first send.
   async newChat(): Promise<void> {
-    const conversation = this.createConversation('New conversation');
-    this.activeConversationId.set(conversation.id);
+    this.conversations.update((list) =>
+      list.filter((conversation) => conversation.backendId || conversation.messages.length > 0)
+    );
+    this.activeConversationId.set(null);
     this.sidebarOpen.set(false);
-    // try {
-    //   await this.ensureRemoteConversation(conversation);
-    // } catch {
-    //   return;
-    // } Will Only be calling New Chat when User sends their First Message So we are removing this.
-    this.showToast('New chat created.');
+    this.draftMessage.set('');
+    this.stickToBottom = true;
+    this.showScrollToBottom.set(false);
+    this.resetComposerHeight();
   }
 
   // Selects a conversation from sidebar and closes mobile sidebar.
