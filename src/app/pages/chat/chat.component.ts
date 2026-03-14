@@ -108,7 +108,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     'What is the YoY change in Long-Term Borrowings from December 2024 to December 2025?',
     'What is the total Revenue from Operations for the Renewable Energy business line in Rajasthan for December 2025?',
     'Compare Finance Cost vs Finance Income across all business lines for December 2025.',
-    'What is the YoY change in Finance Cost for the Transmission business line?'
+    'What is the Cash and Cash Equivalents position for Maharashtra entities?'
   ];
 
   typingText = '';

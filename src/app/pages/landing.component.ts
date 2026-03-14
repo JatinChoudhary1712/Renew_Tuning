@@ -70,7 +70,7 @@ import {
         >
           <button
             type="button"
-            class="group flex w-full items-center gap-3 rounded-2xl border border-[oklch(0.90_0.03_148)] bg-[oklch(0.995_0.002_145)] p-4 text-left shadow-sm transition-all duration-300 hover:border-[oklch(0.45_0.14_152_/_0.35)] hover:shadow-md sm:gap-4 sm:p-6"
+            class="group flex w-full items-start gap-3 rounded-2xl border border-[oklch(0.90_0.03_148)] bg-[oklch(0.995_0.002_145)] p-4 text-left shadow-sm transition-all duration-300 hover:border-[oklch(0.45_0.14_152_/_0.35)] hover:shadow-md sm:items-center sm:gap-4 sm:p-6"
             (click)="goToChat()"
           >
             <div class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[oklch(0.45_0.14_152_/_0.1)] text-[oklch(0.45_0.14_152)] transition-colors group-hover:bg-[oklch(0.45_0.14_152_/_0.15)]">
@@ -83,8 +83,11 @@ import {
                 <li>"Show EBITDA trend vs comparative"</li>
                 <li>"Break down operating cashflow"</li>
               </ul>
+              <div class="mt-2 flex w-full items-center justify-end text-xs font-medium text-[oklch(0.45_0.14_152)] transition-transform group-hover:translate-x-1 sm:hidden">
+                Chat now →
+              </div>
             </div>
-            <div class="shrink-0 text-xs font-medium text-[oklch(0.45_0.14_152)] transition-transform group-hover:translate-x-1 sm:text-sm">
+            <div class="hidden shrink-0 text-sm font-medium text-[oklch(0.45_0.14_152)] transition-transform group-hover:translate-x-1 sm:block">
               Chat now →
             </div>
           </button>
