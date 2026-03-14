@@ -105,10 +105,10 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
   // Empty-state quick prompts.
   readonly suggestions = [
-    'What is EBITDA and why does it matter for renewable projects?',
-    'Explain debt-to-equity ratio in SPV models',
-    'What are typical WACC ranges for solar projects?',
-    'How do carbon credits impact project financing?'
+    'What is the YoY change in Long-Term Borrowings from December 2024 to December 2025?',
+    'What is the total Revenue from Operations for the Renewable Energy business line in Rajasthan for December 2025?',
+    'Compare Finance Cost vs Finance Income across all business lines for December 2025.',
+    'What is the YoY change in Finance Cost for the Transmission business line?'
   ];
 
   typingText = '';

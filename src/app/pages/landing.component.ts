@@ -84,7 +84,7 @@ import {
                 <li>"Break down operating cashflow"</li>
               </ul>
             </div>
-            <div class="hidden shrink-0 text-sm font-medium text-[oklch(0.45_0.14_152)] transition-transform group-hover:translate-x-1 sm:block">
+            <div class="shrink-0 text-xs font-medium text-[oklch(0.45_0.14_152)] transition-transform group-hover:translate-x-1 sm:text-sm">
               Chat now →
             </div>
           </button>
@@ -142,11 +142,11 @@ import {
       </main>
 
       <footer class="relative z-10 border-t border-[oklch(0.90_0.03_148)] bg-white/60">
-        <div class="mx-auto flex h-14 max-w-5xl items-center justify-between px-2 text-sm text-slate-600">
+        <div class="mx-auto flex min-h-14 max-w-5xl flex-col items-center justify-center gap-1 px-3 py-3 text-[11px] text-slate-600 sm:h-14 sm:flex-row sm:justify-between sm:px-2 sm:py-0 sm:text-sm">
           <span class="inline-flex items-center">
             <img [src]="brandIconUrl" alt="ReNew Global" class="h-6 w-20 object-contain" />
           </span>
-          <span>© 2026 ReNew Global. All rights reserved.</span>
+          <span class="text-center sm:text-right">© 2026 ReNew Global. All rights reserved.</span>
         </div>
       </footer>
     </div>

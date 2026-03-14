@@ -51,7 +51,7 @@
     color: inherit;
     font-size: 0.95rem;
     line-height: 1.7;
-    word-break: break-word;
+    overflow-wrap: anywhere;
   }
 
   .markdown-body > *:first-child {
@@ -141,9 +141,13 @@
 
   .markdown-body table {
     border-collapse: collapse;
+    display: block;
     font-size: 0.9rem;
-    overflow: hidden;
-    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    width: max-content;
   }
 
   .markdown-body th,
@@ -151,6 +155,8 @@
     border: 1px solid oklch(0.90 0.03 148);
     padding: 0.6rem 0.8rem;
     text-align: left;
+    white-space: nowrap;
+    word-break: normal;
   }
 
   .markdown-body th {
