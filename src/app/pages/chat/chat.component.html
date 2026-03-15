@@ -5,116 +5,26 @@
     (click)="toggleSidebar()"
   ></div>
 
-  <aside
-    class="fixed inset-y-0 left-0 z-30 flex shrink-0 flex-col border-r border-white/10 bg-[oklch(0.22_0.06_152)] text-white transition-all duration-200 md:static md:translate-x-0"
-    [style.width.px]="sidebarCollapsed() ? 56 : sidebarWidth()"
-    [class.-translate-x-full]="!sidebarOpen()"
-  >
-    <div class="flex items-center justify-between border-b border-white/10 px-3 py-2.5">
-      <button
-        type="button"
-        class="flex h-9 flex-1 items-center justify-center pr-2 text-left"
-        *ngIf="!sidebarCollapsed()"
-        (click)="goHome()"
-      >
-        <img [src]="brandIconUrl" alt="ReNew Global" class="h-10 w-25 object-contain" />
-      </button>
-      <button
-  class="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-md text-white/80 hover:bg-white/10"
-  type="button"
-  (click)="toggleSidebarCollapse()"
-  [attr.aria-label]="sidebarCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
->
-  <lucide-icon [img]="sidebarCollapsed() ? chevronRightIcon : chevronLeftIcon" [size]="14" />
-</button>
-    </div>
-
-    <div class="flex-1 overflow-y-auto p-3" *ngIf="!sidebarCollapsed()">
-      <button
-        class="mb-3 inline-flex h-10 w-full items-center rounded-xl bg-white/10 px-4 text-left text-sm font-semibold text-white hover:bg-white/15"
-        (click)="newChat()"
-      >
-        + New chat
-      </button>
-
-      <div class="mb-3">
-        <input
-          type="text"
-          class="h-9 w-full rounded-lg border border-white/15 bg-white/10 px-3 text-sm text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-white/20"
-          placeholder="Search chats"
-          [value]="searchQuery()"
-          (input)="updateSearch($any($event.target).value)"
-        />
-      </div>
-
-      <div *ngIf="sidebarLoading(); else conversationSections" class="space-y-1">
-        <div class="px-1 py-1 text-[11px] uppercase tracking-wider text-white/35">Loading</div>
-        <div *ngFor="let item of [1, 2, 3, 4]" class="h-9 rounded-lg bg-white/5 animate-pulse"></div>
-      </div>
-
-      <ng-template #conversationSections>
-        <div *ngIf="groupedConversations.length === 0" class="px-2 py-6 text-center text-xs text-white/40">
-          No conversations yet
-        </div>
-
-        <div *ngFor="let group of groupedConversations; trackBy: trackConversationGroup" class="mb-1">
-          <div class="mb-2 flex items-center justify-between px-1 text-xs uppercase tracking-wide text-white/45">
-            <span>{{ group.label }}</span>
-            <span>{{ group.conversations.length }}</span>
-          </div>
-
-          <div
-            *ngFor="let conv of group.conversations; trackBy: trackConversation"
-            class="mb-1 flex items-center gap-1 rounded-lg px-1 transition-colors"
-            [ngClass]="conv.id === activeConversationId() ? 'bg-white/15' : 'hover:bg-white/10'"
-          >
-            <button
-              class="min-w-0 flex-1 rounded-md px-2 py-2 text-left"
-              (click)="selectConversation(conv.id)"
-            >
-              <span class="flex items-center gap-2">
-                <lucide-icon [img]="messageSquareIcon" [size]="14" class="shrink-0 text-white/55" />
-                <span class="block truncate text-sm">{{ conv.title }}</span>
-              </span>
-              <!-- <span class="block text-xs text-white/45">{{ conv.createdAt | date:'shortTime' }}</span> -->
-            </button>
-
-            <button
-              class="inline-flex h-8 w-8 items-center justify-center rounded-md text-white/55 transition-colors hover:bg-red-500/20 hover:text-red-300"
-              type="button"
-              (click)="openDeleteModal(conv.id)"
-              aria-label="Delete conversation"
-            >
-              <lucide-icon [img]="trash2Icon" [size]="15" />
-            </button>
-          </div>
-        </div>
-      </ng-template>
-    </div>
-
-    <div class="p-2" *ngIf="sidebarCollapsed()">
-      <button
-        class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-base font-semibold text-white hover:bg-white/15"
-        (click)="newChat()"
-        aria-label="New chat"
-      >
-        +
-      </button>
-    </div>
-
-    <button
-      *ngIf="!sidebarCollapsed()"
-      type="button"
-      class="absolute right-0 top-0 hidden h-full w-2 -translate-x-1/2 cursor-col-resize md:block"
-      (mousedown)="startSidebarResize($event)"
-      aria-label="Resize sidebar"
-    >
-      <span
-        class="absolute left-1/2 top-0 h-full w-0.5 -translate-x-1/2 transition-colors"
-        [ngClass]="isResizingSidebar() ? 'bg-emerald-400' : 'bg-transparent hover:bg-emerald-400/50'"
-      ></span>
-    </button>
-  </aside>
+  <app-chat-sidebar
+    [open]="sidebarOpen()"
+    [collapsed]="sidebarCollapsed()"
+    [loading]="sidebarLoading()"
+    [width]="sidebarWidth()"
+    [resizing]="isResizingSidebar()"
+    [brandIconUrl]="brandIconUrl"
+    [searchQuery]="searchQuery()"
+    [conversationGroups]="sidebarConversationGroups"
+    [openConversationMenuId]="openConversationMenuId()"
+    (homeClicked)="goHome()"
+    (mobileCloseClicked)="toggleSidebar()"
+    (collapseToggled)="toggleSidebarCollapse()"
+    (newChatClicked)="newChat()"
+    (searchChanged)="updateSearch($event)"
+    (conversationSelected)="selectConversation($event)"
+    (conversationMenuToggled)="toggleConversationMenu($event.id, $event.event)"
+    (deleteClicked)="openDeleteModal($event)"
+    (resizeStarted)="startSidebarResize($event)"
+  />
 
   <main class="flex min-w-0 flex-1 flex-col bg-[oklch(0.98_0.005_145)]">
     <header class="border-b border-[oklch(0.90_0.03_148)] bg-[oklch(0.98_0.005_145)]">
@@ -173,203 +83,48 @@
     </div>
 
     <ng-template #conversationContent>
-      <div
-        class="flex-1 overflow-y-auto px-6 py-6 bg-[oklch(0.98_0.005_145)]"
-        #scrollContainer
+      <app-chat-thread
         *ngIf="!isEmptyChat; else emptyState"
-        (scroll)="onScroll()"
-      >
-        <div *ngFor="let msg of activeConversation?.messages" class="mb-4">
-          <div class="flex items-start gap-2" [class.justify-end]="msg.role === 'user'">
-            <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center" *ngIf="msg.role === 'assistant'">
-              <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
-            </div>
-
-            <div
-              class="w-full md:w-auto"
-              [ngClass]="msg.role === 'assistant' ? 'max-w-[84%] sm:max-w-[80%] md:max-w-[56%]' : 'max-w-[75%] sm:max-w-[72%] md:max-w-[50%]'"
-            >
-              <div
-                class="rounded-2xl border px-4 py-2 text-sm leading-6"
-                [ngClass]="
-                  msg.role === 'assistant'
-                    ? 'bg-white border-[oklch(0.90_0.03_148)] text-[oklch(0.18_0.03_150)]'
-                    : 'bg-[oklch(0.45_0.14_152)] border-[oklch(0.45_0.14_152)] text-[oklch(0.98_0.005_145)]'
-                "
-              >
-                <app-markdown-renderer *ngIf="msg.role === 'assistant'; else plainUserMessage" [content]="msg.content" />
-                <ng-template #plainUserMessage>{{ msg.content }}</ng-template>
-              </div>
-              <div
-                class="mt-2 flex items-center gap-3 px-1 text-xs text-slate-500"
-                [class.justify-end]="msg.role === 'user'"
-              >
-                <button
-                  *ngIf="msg.role === 'assistant'"
-                  type="button"
-                  class="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-[oklch(0.45_0.14_152)]"
-                  (click)="copyMessage(msg)"
-                >
-                  <lucide-icon [img]="copyIcon" [size]="12" />
-                  {{ copiedMessageId() === msg.id ? 'Copied' : 'Copy' }}
-                </button>
-                <span>{{ formatMessageTime(msg.time) }}</span>
-              </div>
-            </div>
-
-            <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[oklch(0.45_0.14_152)] text-xs font-bold text-[oklch(0.98_0.005_145)]" *ngIf="msg.role === 'user'">{{ userInitial }}</div>
-          </div>
-        </div>
-
-        <div *ngIf="isStreamingActiveConversation" class="flex items-start gap-2">
-          <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center">
-            <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
-          </div>
-          <div class="w-full max-w-[84%] rounded-2xl border border-slate-300 bg-white px-4 py-2 text-sm leading-6 sm:max-w-[80%] md:max-w-[56%]">
-            <app-markdown-renderer [content]="typingText" />
-            <div class="mt-2 flex gap-1">
-              <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.3s]"></span>
-              <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.15s]"></span>
-              <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500"></span>
-            </div>
-          </div>
-        </div>
-      </div>
+        [conversation]="activeConversation"
+        [userInitial]="userInitial"
+        [copiedMessageId]="copiedMessageId()"
+        [typingText]="typingText"
+        [isStreamingActiveConversation]="isStreamingActiveConversation"
+        [formatMessageTime]="formatMessageTime.bind(this)"
+        (copyRequested)="copyMessage($event)"
+        (scrollChanged)="onScroll()"
+      />
     </ng-template>
 
     <ng-template #emptyState>
-      <div class="flex flex-1 flex-col items-center justify-center px-6 py-8 text-center">
-        <!-- <div class="mb-4 inline-flex h-20 w-36 items-center justify-center rounded-2xl bg-white shadow-sm">
-          <img [src]="brandIconUrl" alt="ReNew Global" class="h-12 w-full object-contain" />
-        </div> -->
-        <h2 class="text-3xl font-bold text-slate-800">ReNew Global AI Analyst</h2>
-        <p class="mt-3 max-w-xl text-sm text-slate-600">Ask about renewable energy finance, SPV models, project returns, and more.</p>
-
-        <div class="mt-6 grid w-full max-w-2xl grid-cols-1 gap-3 md:grid-cols-2">
-          <button
-            type="button"
-            class="rounded-xl border border-[oklch(0.90_0.03_148)] bg-[oklch(0.995_0.002_145)] px-3 py-3 text-left text-sm text-slate-800 hover:bg-[oklch(0.94_0.02_148)]"
-            *ngFor="let suggestion of suggestions"
-            (click)="sendSuggestion(suggestion)"
-          >
-            {{ suggestion }}
-          </button>
-        </div>
-      </div>
+      <app-chat-empty-state
+        [suggestions]="suggestions"
+        (suggestionSelected)="sendSuggestion($event)"
+      />
     </ng-template>
 
-    <div class="relative border-t border-[oklch(0.90_0.03_148)] bg-[oklch(0.98_0.005_145)] px-3 py-3">
-      <button
-        *ngIf="showScrollToBottom()"
-        type="button"
-        class="absolute -top-5 right-6 inline-flex h-10 w-10 animate-[scroll-pill-in_180ms_ease-out] items-center justify-center rounded-full border border-[oklch(0.90_0.03_148)] bg-white text-[oklch(0.45_0.14_152)] shadow-md transition hover:-translate-y-0.5 hover:bg-[oklch(0.94_0.02_148)]"
-        (click)="scrollToLatest()"
-        aria-label="Scroll to latest message"
-      >
-        <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 5v14" />
-          <path d="m19 12-7 7-7-7" />
-        </svg>
-      </button>
-
-      <div class="mx-auto max-w-3xl" *ngIf="chatRestrictionMessage">
-        <div class="mb-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          {{ chatRestrictionMessage }}
-        </div>
-      </div>
-
-      <div class="mx-auto flex w-full max-w-3xl items-center gap-1.5 rounded-2xl border border-[oklch(0.90_0.03_148)] bg-[oklch(0.995_0.002_145)] px-2 py-2 shadow-sm sm:gap-2">
-        <button
-          type="button"
-          class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-white/70 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:w-10"
-          aria-label="Attach file"
-          [disabled]="!canSend"
-        >
-          <lucide-icon [img]="paperclipIcon" [size]="16" />
-        </button>
-
-        <textarea
-          #composer
-          class="h-10 min-h-10 min-w-0 max-h-40 flex-1 resize-none border-0 bg-transparent px-1 py-2 text-[15px] leading-6 text-slate-800 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed disabled:text-slate-400"
-          [value]="draftMessage()"
-          (input)="draftMessage.set($any($event.target).value); onTextareaInput($event)"
-          (keydown)="onInputKeydown($event)"
-          rows="1"
-          [disabled]="!canSend"
-          placeholder="Ask about energy investments, EBITDA, cashflows..."
-        ></textarea>
-
-        <button
-          class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[oklch(0.45_0.14_152)] text-[oklch(0.98_0.005_145)] transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:w-10"
-          type="button"
-          *ngIf="!streaming()"
-          [disabled]="!draftMessage().trim() || !canSend"
-          (click)="send()"
-        >
-          <lucide-icon [img]="sendHorizontalIcon" [size]="16" />
-        </button>
-        <button
-          class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white transition hover:bg-red-700 sm:h-10 sm:w-10"
-          type="button"
-          *ngIf="streaming()"
-          (click)="abort()"
-        >
-          <lucide-icon [img]="squareIcon" [size]="14" />
-        </button>
-      </div>
-    </div>
+    <app-chat-input-bar
+      [showScrollToBottom]="showScrollToBottom()"
+      [restrictionMessage]="chatRestrictionMessage"
+      [canSend]="canSend"
+      [draftMessage]="draftMessage()"
+      [streaming]="streaming()"
+      (scrollToLatestClicked)="scrollToLatest()"
+      (draftChanged)="draftMessage.set($event)"
+      (textareaInput)="onTextareaInput($event)"
+      (keydownTriggered)="onInputKeydown($event)"
+      (sendClicked)="send()"
+      (abortClicked)="abort()"
+    />
   </main>
 
-  <div
-    class="fixed inset-0 z-40 flex items-center justify-center bg-black/45 p-4"
-    *ngIf="pendingDeleteConversationId() !== null"
-    (click)="cancelDelete()"
-  >
-    <div
-      class="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
-      (click)="$event.stopPropagation()"
-    >
-      <h3 class="text-2xl font-semibold text-slate-900">Delete chat?</h3>
-      <p class="mt-3 text-base leading-7 text-slate-600">
-        This will permanently delete this conversation and all its messages.
-        <br />
-        This action cannot be undone.
-      </p>
+  <app-chat-delete-modal
+    [open]="pendingDeleteConversationId() !== null"
+    (cancelled)="cancelDelete()"
+    (confirmed)="confirmDelete()"
+  />
 
-      <div class="mt-5 flex justify-end gap-2">
-        <button
-          class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-          type="button"
-          (click)="cancelDelete()"
-        >
-          Cancel
-        </button>
-        <button
-          class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
-          type="button"
-          (click)="confirmDelete()"
-        >
-          Delete
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <div class="pointer-events-none fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col items-end gap-2">
-    <div
-      *ngFor="let toast of toasts()"
-      class="w-full max-w-[356px] rounded-md border bg-white px-4 py-3 text-sm text-[oklch(0.18_0.03_150)] shadow-lg shadow-slate-950/5 animate-fade-up"
-      [ngClass]="toast.kind === 'success' ? 'border-[oklch(0.90_0.03_148)]' : 'border-red-200'"
-    >
-      <div class="flex items-center gap-3">
-        <span
-          class="h-2 w-2 shrink-0 rounded-full"
-          [ngClass]="toast.kind === 'success' ? 'bg-emerald-500' : 'bg-red-500'"
-        ></span>
-        <span class="leading-5">{{ toast.text }}</span>
-      </div>
-    </div>
-  </div>
+  <app-chat-toaster [toasts]="toasts()" />
 
   <div *ngIf="isResizingSidebar()" class="fixed inset-0 z-40 hidden cursor-col-resize md:block"></div>
 </div>

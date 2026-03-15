@@ -17,7 +17,7 @@
 
   html,
   body {
-    @apply h-full m-0;
+    @apply h-full m-0 overflow-hidden;
   }
 
   body {
@@ -28,7 +28,7 @@
   }
 
   app-root {
-    @apply block h-full;
+    @apply block h-full overflow-hidden;
   }
 }
 
@@ -51,6 +51,7 @@
     color: inherit;
     font-size: 0.95rem;
     line-height: 1.7;
+    max-width: 100%;
     overflow-wrap: anywhere;
   }
 
@@ -139,13 +140,28 @@
     padding: 0.1rem 0.35rem;
   }
 
+  .markdown-body pre {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    white-space: pre;
+  }
+
+  .markdown-body pre code {
+    display: block;
+    min-width: max-content;
+  }
+
   .markdown-body table {
     border-collapse: collapse;
     display: block;
     font-size: 0.9rem;
     max-width: 100%;
+    overscroll-behavior-x: contain;
     overflow-x: auto;
     overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
     white-space: nowrap;
     width: max-content;
   }

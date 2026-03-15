@@ -9,12 +9,14 @@ import {
   inject,
   signal
 } from '@angular/core';
+import { NgIf } from '@angular/common';
 import { MarkdownRendererService } from './markdown-renderer.service';
 import hljs from 'highlight.js';
 
 @Component({
   standalone: true,
   selector: 'app-markdown-renderer',
+  imports: [NgIf],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
