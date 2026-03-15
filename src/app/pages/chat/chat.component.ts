@@ -24,6 +24,9 @@ import { Conversation, ConversationGroup, Message, SidebarConversationGroup } fr
 @Component({
   standalone: true,
   selector: 'app-chat',
+  host: {
+    class: 'block h-dvh overflow-hidden overscroll-none'
+  },
   providers: [ChatStateService],
   imports: [
     NgIf,
@@ -80,6 +83,9 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   get typingText(): string {
     return this.chatState.typingText();
   }
+
+  // Scroll-follow stays local to the container because it is tied to DOM state,
+  // not backend state. Keeping it here avoids leaking view concerns into the service.
   private shouldAutoScroll = false;
   private pendingScrollBehavior: ScrollBehavior = 'auto';
   private stickToBottom = true;
@@ -335,6 +341,8 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     this.activeConversationId.set(id);
     this.openConversationMenuId.set(null);
     this.sidebarOpen.set(false);
+    // Drafts are intentionally not shared between chats. If the user seeded a
+    // prompt from empty state and then switches threads, we should not carry it over.
     this.draftMessage.set('');
     this.resetComposerHeight();
     this.stickToBottom = true;
@@ -400,6 +408,8 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   // Click on suggestion card should only seed the composer. The user still decides whether to send it.
   sendSuggestion(suggestion: string): void {
     this.draftMessage.set(suggestion);
+    // Let layout settle before measuring, otherwise longer prompts can end up
+    // one line short and immediately show a textarea scrollbar.
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         const composer = this.chatInputBar?.getComposerElement();

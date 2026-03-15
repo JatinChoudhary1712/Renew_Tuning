@@ -19,7 +19,7 @@ import { SidebarConversationGroup } from './chat.models';
   imports: [NgFor, NgIf, NgClass, LucideAngularModule],
   template: `
     <aside
-      class="fixed inset-y-0 left-0 z-30 flex shrink-0 flex-col overflow-hidden bg-[oklch(0.22_0.06_152)] text-white transition-all duration-200 md:static md:translate-x-0"
+      class="fixed inset-y-0 left-0 z-30 flex shrink-0 flex-col overflow-hidden overscroll-none bg-[oklch(0.22_0.06_152)] text-white transition-all duration-200 md:static md:translate-x-0"
       [style.width.px]="collapsed() ? 56 : width()"
       [class.-translate-x-full]="!open()"
     >
@@ -52,7 +52,7 @@ import { SidebarConversationGroup } from './chat.models';
         </button>
       </div>
 
-      <div class="flex-1 overflow-y-auto px-3 py-3" *ngIf="!collapsed()">
+      <div class="flex-1 overflow-y-auto overscroll-contain px-3 py-3" *ngIf="!collapsed()">
         <button
           class="mb-3 inline-flex h-11 w-full items-center rounded-xl bg-white/10 px-4 text-left text-sm font-semibold text-white hover:bg-white/15"
           (click)="newChatClicked.emit()"
@@ -183,6 +183,8 @@ export class ChatSidebarComponent {
   readonly ellipsisIcon = Ellipsis;
   readonly trash2Icon = Trash2;
 
+  // Group labels are stable ("Today", "Yesterday", date string), so they make
+  // a better trackBy key than the loop index when the sidebar refreshes.
   trackConversationGroup(_index: number, group: SidebarConversationGroup): string {
     return group.label;
   }

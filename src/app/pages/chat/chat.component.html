@@ -1,4 +1,4 @@
-<div class="flex h-screen overflow-hidden bg-[oklch(0.98_0.005_145)] text-[oklch(0.18_0.03_150)]">
+<div class="flex h-full overflow-hidden overscroll-none bg-[oklch(0.98_0.005_145)] text-[oklch(0.18_0.03_150)]">
   <div
     class="fixed inset-0 z-20 bg-black/20 md:hidden"
     *ngIf="sidebarOpen()"
@@ -26,7 +26,7 @@
     (resizeStarted)="startSidebarResize($event)"
   />
 
-  <main class="flex min-w-0 flex-1 flex-col bg-[oklch(0.98_0.005_145)]">
+  <main class="flex min-h-0 min-w-0 flex-1 flex-col bg-[oklch(0.98_0.005_145)]">
     <header class="border-b border-[oklch(0.90_0.03_148)] bg-[oklch(0.98_0.005_145)]">
       <div class="flex h-12 items-center justify-between px-3 md:px-4">
         <div class="flex items-center gap-2">

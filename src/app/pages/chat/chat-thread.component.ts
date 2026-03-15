@@ -13,10 +13,12 @@ import { ChatMessageComponent } from './chat-message.component';
   imports: [NgFor, NgIf, MarkdownRendererComponent, ChatMessageComponent],
   template: `
     <div
-      class="flex-1 overflow-x-hidden overflow-y-auto bg-[oklch(0.98_0.005_145)] px-6 pt-6 pb-3"
+      class="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-[oklch(0.98_0.005_145)] px-6 pt-6 pb-3"
       #scrollContainer
       (scroll)="scrollChanged.emit()"
     >
+      <!-- Bottom anchoring keeps short chats close to the composer without changing
+           normal scroll behavior once the thread grows taller than the viewport. -->
       <div class="flex min-h-full flex-col justify-end">
         <app-chat-message
           *ngFor="let msg of conversation()?.messages"
