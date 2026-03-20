@@ -60,6 +60,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   conversationLoading = this.chatState.conversationLoading;
   showScrollToBottom = signal(false);
   openConversationMenuId = signal<string | null>(null);
+  openConversationMenuDirection = signal<'up' | 'down'>('down');
 
   // Chat data state.
   conversations = this.chatState.conversations;
@@ -123,6 +124,10 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     return user.name.trim().charAt(0).toUpperCase() || 'U';
   }
 
+  get isAdmin(): boolean {
+    return this.currentUser?.role === 'admin';
+  }
+
   get chatRestrictionMessage(): string {
     const user = this.currentUser;
     if (!user) {
@@ -170,7 +175,6 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       conversations: group.conversations.map((conversation) => ({
         id: conversation.id,
         title: conversation.title,
-        subtitle: this.formatConversationTime(conversation.createdAt),
         isActive: conversation.id === this.activeConversationId()
       }))
     }));
@@ -230,6 +234,11 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     this.profileOpen.set(false);
     this.appState.clearCurrentUser();
     this.router.navigate(['/']);
+  }
+
+  goToDashboard(): void {
+    this.profileOpen.set(false);
+    this.router.navigate(['/dashboard']);
   }
 
   goHome(): void {
@@ -389,7 +398,27 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
   toggleConversationMenu(id: string, event: Event): void {
     event.stopPropagation();
-    this.openConversationMenuId.update((current) => (current === id ? null : id));
+    const button = event.currentTarget as HTMLElement | null;
+    if (!button) {
+      this.openConversationMenuId.update((current) => (current === id ? null : id));
+      return;
+    }
+
+    if (this.openConversationMenuId() === id) {
+      this.openConversationMenuId.set(null);
+      return;
+    }
+
+    const rect = button.getBoundingClientRect();
+    const estimatedMenuHeight = 52;
+    const gap = 8;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+
+    this.openConversationMenuDirection.set(
+      spaceBelow < estimatedMenuHeight + gap && spaceAbove > spaceBelow ? 'up' : 'down'
+    );
+    this.openConversationMenuId.set(id);
   }
 
   cancelDelete(): void {

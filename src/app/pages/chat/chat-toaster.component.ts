@@ -13,8 +13,8 @@ import { ToastMessage } from './chat.models';
     <div class="pointer-events-none fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col items-end gap-2">
       <div
         *ngFor="let toast of toasts()"
-        class="w-full max-w-[356px] rounded-md border bg-white px-4 py-3 text-sm text-[oklch(0.18_0.03_150)] shadow-lg shadow-slate-950/5 animate-fade-up"
-        [ngClass]="toast.kind === 'success' ? 'border-[oklch(0.90_0.03_148)]' : 'border-red-200'"
+        class="w-full max-w-[356px] rounded-md border bg-[var(--surface-strong)] px-4 py-3 text-sm text-[var(--foreground)] shadow-lg shadow-slate-950/5 animate-fade-up"
+        [ngClass]="toast.kind === 'success' ? 'border-[var(--border)]' : 'border-red-200'"
       >
         <div class="flex items-center gap-3">
           <span

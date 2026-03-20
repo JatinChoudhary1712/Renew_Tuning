@@ -154,6 +154,15 @@ export class AppStateService {
     this.persistState();
   }
 
+  removeUser(id: number): void {
+    this.users.update((list) => list.filter((user) => user.id !== id));
+    if (this.currentUserId() === id) {
+      this.currentUserId.set(null);
+      this.authToken.set(null);
+    }
+    this.persistState();
+  }
+
   toggleApproval(id: number): void {
     this.users.update((list) =>
       list.map((user) =>

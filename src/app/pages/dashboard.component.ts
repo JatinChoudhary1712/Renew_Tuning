@@ -1,249 +1,334 @@
-import { Component, inject, signal } from '@angular/core';
-import { NgFor, NgIf } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { AppStateService, AppUser } from '../shared/app-state.service';
+import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
+import { AppStateService } from '../shared/app-state.service';
+import { DashboardSidebarComponent } from './dashboard/dashboard-sidebar.component';
+import { DashboardTopbarComponent } from './dashboard/dashboard-topbar.component';
+import { DashboardUsersSectionComponent } from './dashboard/dashboard-users-section.component';
+import { DashboardNav, DashboardUserRecord } from './dashboard/dashboard.models';
+import { NgIf, NgSwitch, NgSwitchCase, NgSwitchDefault } from '@angular/common';
+import { Router } from '@angular/router';
+import { UsersApiService } from '../shared/api/users-api.service';
+import { ApiUser } from '../shared/api/types';
 
 @Component({
   standalone: true,
   selector: 'app-dashboard',
-  imports: [NgFor, NgIf, FormsModule],
+  host: {
+    class: 'block h-dvh overflow-hidden overscroll-none'
+  },
+  imports: [
+    NgIf,
+    NgSwitch,
+    NgSwitchCase,
+    NgSwitchDefault,
+    DashboardSidebarComponent,
+    DashboardTopbarComponent,
+    DashboardUsersSectionComponent
+  ],
   template: `
-    <div class="min-h-screen bg-[oklch(0.98_0.005_145)]">
-      <header class="sticky top-0 z-10 border-b border-[oklch(0.90_0.03_148)] bg-[oklch(0.98_0.005_145)]/95 backdrop-blur">
-        <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <div class="flex items-center gap-3">
-            <a class="text-sm text-[oklch(0.48_0.04_150)] hover:text-[oklch(0.18_0.03_150)]" href="/chat">← Back to chat</a>
-            <div class="hidden h-5 w-px bg-[oklch(0.90_0.03_148)] sm:block"></div>
-            <div class="flex items-center gap-2">
-              <div class="inline-flex h-9 w-16 items-center justify-center rounded-lg bg-[oklch(0.45_0.14_152)] px-2">
-                <img src="https://dg4e57nn4fnta.cloudfront.net/logos/ReNew.svg" alt="ReNew Global" class="h-10 w-25 object-contain" />
+    <div class="flex h-full overflow-hidden overscroll-none bg-[var(--background)] text-slate-900">
+      <div
+        class="fixed inset-0 z-20 bg-black/25 md:hidden"
+        *ngIf="sidebarOpen()"
+        (click)="toggleSidebar()"
+      ></div>
+
+      <div class="flex min-h-0 w-full">
+        <app-dashboard-sidebar
+          [activeNav]="activeNav()"
+          [open]="sidebarOpen()"
+          [collapsed]="sidebarCollapsed()"
+          (homeClick)="goToLanding()"
+          (navChange)="setActiveNav($event)"
+          (mobileClose)="toggleSidebar()"
+          (collapseToggle)="toggleSidebarCollapse()"
+        />
+
+        <section class="flex min-h-0 min-w-0 flex-1 flex-col">
+          <app-dashboard-topbar
+            [name]="profileName()"
+            [initials]="profileInitials()"
+            [profileOpen]="profileOpen()"
+            (menuClick)="toggleSidebar()"
+            (profileToggle)="toggleProfile()"
+            (dashboardClick)="goToChat()"
+            (signOutClick)="signOut()"
+          />
+
+          <main class="flex-1 overflow-y-auto overscroll-contain bg-[var(--background)] px-5 py-6 sm:px-8 sm:py-8">
+            <div [ngSwitch]="activeNav()">
+              <div *ngSwitchCase="'users'" class="mx-auto max-w-7xl">
+                <div *ngIf="usersError()" class="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {{ usersError() }}
+                </div>
+
+                <div *ngIf="usersLoading()" class="rounded-[24px] border border-[var(--border)] bg-[var(--surface-strong)] px-6 py-16 text-center text-sm text-slate-400 shadow-[0_10px_30px_rgba(15,23,42,0.04)]">
+                  Loading users...
+                </div>
+
+                <app-dashboard-users-section
+                  *ngIf="!usersLoading()"
+                  [users]="paginatedUsers()"
+                  [searchTerm]="searchTerm"
+                  [formatJoinedDate]="formatJoinedDate.bind(this)"
+                  [currentPage]="currentPage()"
+                  [totalPages]="totalPages()"
+                  [totalItems]="filteredUsers().length"
+                  [rangeStart]="rangeStart()"
+                  [rangeEnd]="rangeEnd()"
+                  [pageSize]="pageSize()"
+                  (searchTermChange)="updateSearchTerm($event)"
+                  (export)="exportUsers()"
+                  (remove)="removeUser($event)"
+                  (previousPage)="previousPage()"
+                  (nextPage)="nextPage()"
+                  (pageSizeChange)="updatePageSize($event)"
+                />
               </div>
-              <span class="text-sm font-semibold text-[oklch(0.18_0.03_150)]">ReNew Global</span>
-            </div>
-          </div>
-        </div>
-      </header>
 
-      <main class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        <div class="mb-5 flex items-center justify-between gap-3">
-          <div>
-            <h1 class="text-2xl font-bold text-[oklch(0.18_0.03_150)]">Users Dashboard</h1>
-            <p class="text-sm text-[oklch(0.48_0.04_150)]">Manage users, approvals, and monthly message limits</p>
-          </div>
-          <button
-            class="rounded-lg bg-[oklch(0.45_0.14_152)] px-4 py-2 text-sm font-semibold text-[oklch(0.98_0.005_145)] hover:brightness-95"
-            (click)="openModal()"
-          >
-            + Add User
-          </button>
-        </div>
-
-        <div class="overflow-x-auto rounded-xl border border-[oklch(0.90_0.03_148)] bg-white">
-          <table class="min-w-[760px] w-full text-sm">
-            <thead class="bg-[oklch(0.94_0.02_148)] text-[oklch(0.48_0.04_150)]">
-              <tr>
-                <th class="px-4 py-3 text-left font-semibold">User</th>
-                <th class="px-4 py-3 text-left font-semibold">Role</th>
-                <th class="px-4 py-3 text-left font-semibold">Status</th>
-                <th class="px-4 py-3 text-center font-semibold">Monthly Limit</th>
-                <th class="px-4 py-3 text-center font-semibold">Used</th>
-                <th class="px-4 py-3 text-right font-semibold">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr class="border-t border-[oklch(0.90_0.03_148)]" *ngFor="let user of users()">
-                <td class="px-4 py-3">
-                  <div class="min-w-0">
-                    <p class="truncate font-medium text-[oklch(0.18_0.03_150)]">{{ user.name }}</p>
-                    <p class="truncate text-xs text-[oklch(0.48_0.04_150)]">{{ user.email }}</p>
-                  </div>
-                </td>
-
-                <td class="px-4 py-3">
-                  <button
-                    class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
-                    [class.bg-[oklch(0.94_0.02_148)]]="user.role === 'admin'"
-                    [class.text-[oklch(0.45_0.14_152)]]="user.role === 'admin'"
-                    [class.bg-[oklch(0.93_0.03_150)]]="user.role !== 'admin'"
-                    [class.text-[oklch(0.25_0.06_150)]]="user.role !== 'admin'"
-                    (click)="toggleRole(user.id)"
-                    title="Toggle role"
-                  >
-                    {{ user.role === 'admin' ? 'Admin' : 'User' }}
-                  </button>
-                </td>
-
-                <td class="px-4 py-3">
-                  <span
-                    class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
-                    [class.bg-emerald-100]="user.isApproved"
-                    [class.text-emerald-700]="user.isApproved"
-                    [class.bg-amber-100]="!user.isApproved"
-                    [class.text-amber-700]="!user.isApproved"
-                  >
-                    {{ user.isApproved ? 'Approved' : 'Pending' }}
-                  </span>
-                </td>
-
-                <td class="px-4 py-3 text-center">
-                  <div class="inline-flex items-center gap-1">
-                    <ng-container *ngIf="editingLimitUserId() !== user.id; else editLimitTpl">
-                      <button
-                        class="inline-flex items-center gap-1 text-sm text-[oklch(0.18_0.03_150)] hover:text-[oklch(0.45_0.14_152)]"
-                        (click)="startEditLimit(user.id, user.monthlyLimit)"
-                      >
-                        {{ user.monthlyLimit }}
-                        <span class="text-xs text-[oklch(0.48_0.04_150)]">✎</span>
-                      </button>
-                    </ng-container>
-                    <ng-template #editLimitTpl>
-                      <input
-                        class="h-7 w-20 rounded-md border border-[oklch(0.90_0.03_148)] px-2 text-center text-xs focus:border-[oklch(0.45_0.14_152)] focus:outline-none"
-                        type="number"
-                        min="0"
-                        [(ngModel)]="editingLimitValue"
-                        (keydown.enter)="saveLimit(user.id)"
-                        (keydown.escape)="cancelEditLimit()"
-                      />
-                      <button class="rounded p-1 text-[oklch(0.45_0.14_152)] hover:bg-[oklch(0.94_0.02_148)]" (click)="saveLimit(user.id)">✓</button>
-                    </ng-template>
-                  </div>
-                </td>
-
-                <td class="px-4 py-3 text-center text-[oklch(0.48_0.04_150)]">{{ user.usedThisMonth }}</td>
-
-                <td class="px-4 py-3 text-right">
-                  <button
-                    class="text-xs font-semibold"
-                    [class.text-red-600]="user.isApproved"
-                    [class.hover:text-red-700]="user.isApproved"
-                    [class.text-[oklch(0.45_0.14_152)]]="!user.isApproved"
-                    [class.hover:text-[oklch(0.40_0.12_152)]]="!user.isApproved"
-                    (click)="toggleApproval(user.id)"
-                  >
-                    {{ user.isApproved ? 'Revoke' : 'Approve' }}
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </main>
-
-      <div class="fixed inset-0 z-30 flex items-center justify-center bg-black/35 p-4" *ngIf="modalOpen()" (click)="closeModal()">
-        <div class="w-full max-w-md rounded-2xl border border-[oklch(0.90_0.03_148)] bg-white p-6 shadow-2xl" (click)="$event.stopPropagation()">
-          <h3 class="text-lg font-semibold text-[oklch(0.18_0.03_150)]">Add New User</h3>
-          <p class="mt-1 text-sm text-[oklch(0.48_0.04_150)]">Pre-create a user account and configure access defaults.</p>
-
-          <div class="mt-4 space-y-3">
-            <div>
-              <label class="mb-1 block text-sm text-[oklch(0.48_0.04_150)]">Name</label>
-              <input class="w-full rounded-lg border border-[oklch(0.90_0.03_148)] px-3 py-2 text-sm focus:border-[oklch(0.45_0.14_152)] focus:outline-none" [(ngModel)]="newUser.name" />
-            </div>
-            <div>
-              <label class="mb-1 block text-sm text-[oklch(0.48_0.04_150)]">Email</label>
-              <input class="w-full rounded-lg border border-[oklch(0.90_0.03_148)] px-3 py-2 text-sm focus:border-[oklch(0.45_0.14_152)] focus:outline-none" [(ngModel)]="newUser.email" />
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="mb-1 block text-sm text-[oklch(0.48_0.04_150)]">Role</label>
-                <select class="w-full rounded-lg border border-[oklch(0.90_0.03_148)] px-3 py-2 text-sm focus:border-[oklch(0.45_0.14_152)] focus:outline-none" [(ngModel)]="newUser.role">
-                  <option value="user">User</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </div>
-              <div>
-                <label class="mb-1 block text-sm text-[oklch(0.48_0.04_150)]">Monthly Limit</label>
-                <input type="number" min="0" class="w-full rounded-lg border border-[oklch(0.90_0.03_148)] px-3 py-2 text-sm focus:border-[oklch(0.45_0.14_152)] focus:outline-none" [(ngModel)]="newUser.monthlyLimit" />
+              <div *ngSwitchDefault class="mx-auto max-w-7xl rounded-[28px] border border-slate-200 bg-white px-8 py-16 text-center shadow-[0_16px_40px_rgba(15,23,42,0.05)]">
+                <h2 class="text-2xl font-semibold text-slate-900">{{ sectionTitle() }}</h2>
+                <p class="mt-3 text-sm text-slate-500">
+                  Coming Soon.
+                </p>
               </div>
             </div>
-            <label class="mt-1 inline-flex items-center gap-2 rounded-lg border border-[oklch(0.90_0.03_148)] px-3 py-2 text-sm text-[oklch(0.18_0.03_150)]">
-              <input type="checkbox" [(ngModel)]="newUser.isApproved" />
-              Pre-approve this user
-            </label>
-          </div>
-
-          <div class="mt-5 flex justify-end gap-2">
-            <button class="rounded-lg border border-[oklch(0.90_0.03_148)] px-3 py-2 text-sm" (click)="closeModal()">Cancel</button>
-            <button class="rounded-lg bg-[oklch(0.45_0.14_152)] px-3 py-2 text-sm font-semibold text-[oklch(0.98_0.005_145)] hover:brightness-95" (click)="addUser()">Add User</button>
-          </div>
-        </div>
+          </main>
+        </section>
       </div>
+
     </div>
   `
 })
-export class DashboardComponent {
+export class DashboardComponent implements OnInit {
   private readonly appState = inject(AppStateService);
+  private readonly router = inject(Router);
+  private readonly usersApi = inject(UsersApiService);
 
-  users = this.appState.users;
+  readonly currentUser = this.appState.currentUser;
 
-  modalOpen = signal(false);
-  editingLimitUserId = signal<number | null>(null);
-  editingLimitValue = 0;
+  readonly activeNav = signal<DashboardNav>('users');
+  readonly sidebarOpen = signal(false);
+  readonly sidebarCollapsed = signal(false);
+  readonly profileOpen = signal(false);
+  readonly users = signal<DashboardUserRecord[]>([]);
+  readonly usersLoading = signal(false);
+  readonly usersError = signal('');
+  readonly currentPage = signal(1);
+  readonly pageSize = signal(10);
 
-  newUser: Omit<AppUser, 'id' | 'usedThisMonth'> = {
-    name: '',
-    email: '',
-    role: 'user',
-    isApproved: true,
-    monthlyLimit: 50
-  };
+  searchTerm = '';
 
-  openModal(): void {
-    this.modalOpen.set(true);
+  ngOnInit(): void {
+    this.loadUsers();
   }
 
-  closeModal(): void {
-    this.modalOpen.set(false);
-  }
-
-  addUser(): void {
-    if (!this.newUser.name.trim() || !this.newUser.email.trim()) {
-      return;
+  // Keep the filtering inside the component for now. Once the admin API exists,
+  // this is the first place that should move to server-side querying.
+  filteredUsers(): DashboardUserRecord[] {
+    const query = this.searchTerm.trim().toLowerCase();
+    if (!query) {
+      return this.users();
     }
 
-    this.appState.addUser({
-      name: this.newUser.name.trim(),
-      email: this.newUser.email.trim(),
-      role: this.newUser.role,
-      isApproved: this.newUser.isApproved,
-      monthlyLimit: Math.max(0, Number(this.newUser.monthlyLimit) || 0)
+    return this.users().filter((user) =>
+      [user.name, user.email, user.role].some((value) => value.toLowerCase().includes(query))
+    );
+  }
+
+  paginatedUsers(): DashboardUserRecord[] {
+    const start = (this.currentPage() - 1) * this.pageSize();
+    return this.filteredUsers().slice(start, start + this.pageSize());
+  }
+
+  totalPages(): number {
+    return Math.max(1, Math.ceil(this.filteredUsers().length / this.pageSize()));
+  }
+
+  rangeStart(): number {
+    const total = this.filteredUsers().length;
+    if (!total) {
+      return 0;
+    }
+
+    return (this.currentPage() - 1) * this.pageSize() + 1;
+  }
+
+  rangeEnd(): number {
+    return Math.min(this.currentPage() * this.pageSize(), this.filteredUsers().length);
+  }
+
+  profileName(): string {
+    return this.currentUser()?.name || 'Admin User';
+  }
+
+  profileInitials(): string {
+    return this.profileName()
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('') || 'A';
+  }
+
+  @HostListener('document:click', ['$event'])
+  handleClick(event: Event): void {
+    const target = event.target as HTMLElement;
+    if (!target.closest('.profile')) {
+      this.profileOpen.set(false);
+    }
+  }
+
+  setActiveNav(nav: DashboardNav): void {
+    this.activeNav.set(nav);
+    this.sidebarOpen.set(false);
+    if (nav === 'users' && !this.users().length && !this.usersLoading()) {
+      this.loadUsers();
+    }
+  }
+
+  toggleSidebar(): void {
+    this.sidebarOpen.update((value) => !value);
+  }
+
+  toggleSidebarCollapse(): void {
+    this.sidebarCollapsed.update((value) => !value);
+  }
+
+  toggleProfile(): void {
+    this.profileOpen.update((value) => !value);
+  }
+
+  updateSearchTerm(value: string): void {
+    this.searchTerm = value;
+    this.currentPage.set(1);
+  }
+
+  previousPage(): void {
+    this.currentPage.update((page) => Math.max(1, page - 1));
+  }
+
+  nextPage(): void {
+    this.currentPage.update((page) => Math.min(this.totalPages(), page + 1));
+  }
+
+  updatePageSize(value: number): void {
+    this.pageSize.set(value);
+    this.currentPage.set(1);
+  }
+
+  goToChat(): void {
+    this.profileOpen.set(false);
+    this.router.navigate(['/chat']);
+  }
+
+  goToLanding(): void {
+    this.profileOpen.set(false);
+    this.router.navigate(['/']);
+  }
+
+  signOut(): void {
+    this.profileOpen.set(false);
+    this.appState.clearCurrentUser();
+    this.router.navigate(['/']);
+  }
+
+  sectionTitle(): string {
+    switch (this.activeNav()) {
+      case 'history':
+        return 'History';
+      case 'blogs':
+        return 'Blogs';
+      case 'scheduled-demos':
+        return 'Scheduled Demos';
+      default:
+        return 'Manage Users';
+    }
+  }
+
+  formatJoinedDate(user: DashboardUserRecord): string {
+    return new Date(user.createdAt).toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
     });
+  }
 
-    this.newUser = {
-      name: '',
-      email: '',
-      role: 'user',
-      isApproved: true,
-      monthlyLimit: 50
+  loadUsers(): void {
+    this.usersLoading.set(true);
+    this.usersError.set('');
+
+    this.usersApi.listUsers().subscribe({
+      next: (response) => {
+        this.users.set(
+          response.data.result.users.map((user) => this.mapAdminUser(user))
+        );
+        this.currentPage.set(1);
+        this.usersLoading.set(false);
+      },
+      error: () => {
+        this.usersError.set('Unable to load users right now.');
+        this.usersLoading.set(false);
+      }
+    });
+  }
+
+  exportUsers(): void {
+    this.usersApi.exportUsers().subscribe({
+      next: (response) => {
+        const header = ['Name', 'Email', 'Role', 'Joined'];
+        const rows = response.data.result.map((user) => [
+          user.fullName || user.name || user.email.split('@')[0] || 'User',
+          user.email,
+          (user.role || 'User').toString(),
+          new Date(user.createdAt || new Date().toISOString()).toLocaleDateString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+          })
+        ]);
+
+        const csv = [header, ...rows]
+          .map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(','))
+          .join('\n');
+
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'renew-users.csv';
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => {
+        this.usersError.set('Unable to export users right now.');
+      }
+    });
+  }
+
+  removeUser(id: string): void {
+    this.usersError.set('');
+
+    this.usersApi.deleteUser(id).subscribe({
+      next: () => {
+        this.users.update((list) => list.filter((user) => user.id !== id));
+        this.currentPage.update((page) => Math.min(page, this.totalPages()));
+      },
+      error: () => {
+        this.usersError.set('Unable to delete this user right now.');
+      }
+    });
+  }
+
+  private mapAdminUser(user: ApiUser): DashboardUserRecord {
+    return {
+      id: user._id || user.id || globalThis.crypto.randomUUID(),
+      name: user.fullName || user.name || user.email.split('@')[0] || 'User',
+      email: user.email,
+      role: (user.role || 'User').toLowerCase() === 'admin' ? 'admin' : 'user',
+      createdAt: user.createdAt || new Date().toISOString(),
+      updatedAt: user.updatedAt || user.createdAt || new Date().toISOString(),
+      // Backend list does not currently return approval metadata.
+      isApproved: true
     };
-    this.closeModal();
-  }
-
-  toggleApproval(id: number): void {
-    this.appState.toggleApproval(id);
-  }
-
-  toggleRole(id: number): void {
-    this.appState.toggleRole(id);
-  }
-
-  startEditLimit(id: number, currentLimit: number): void {
-    this.editingLimitUserId.set(id);
-    this.editingLimitValue = currentLimit;
-  }
-
-  cancelEditLimit(): void {
-    this.editingLimitUserId.set(null);
-  }
-
-  saveLimit(id: number): void {
-    const value = Number(this.editingLimitValue);
-    if (Number.isNaN(value) || value < 0) {
-      return;
-    }
-
-    this.appState.updateMonthlyLimit(id, value);
-    this.editingLimitUserId.set(null);
   }
 }

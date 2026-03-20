@@ -51,6 +51,8 @@ export class ChatStateService {
     return this.conversations().find((conv) => conv.id === id) ?? null;
   });
 
+  // Backend ids are reliable for persisted chats, but local drafts still need
+  // stable temporary ids for trackBy/menu/copy state before the first save.
   private createLocalId(prefix: 'conversation' | 'message'): string {
     const webCrypto = globalThis.crypto;
     if (webCrypto && typeof webCrypto.randomUUID === 'function') {
@@ -271,6 +273,8 @@ export class ChatStateService {
           this.streamingConversationId.set(null);
           this.typingText.set('');
           this.currentStream = undefined;
+          // A failed stream should not automatically drop the user prompt. We
+          // try to persist the partial state so reopening the chat is still consistent.
           void this.handleStreamFailure(conversation!.id);
         }
       }
@@ -310,6 +314,7 @@ export class ChatStateService {
 
     try {
       await this.syncConversationUpdate(conversation);
+      // Usage should only move after the backend accepts the updated conversation.
       this.appState.incrementCurrentUserUsage();
       conversation.needsReload = false;
     } catch {
@@ -330,6 +335,7 @@ export class ChatStateService {
 
     try {
       if (conversation.backendId) {
+        // Persist the user's prompt even when the assistant stream dies midway.
         await this.syncConversationUpdate(conversation);
         conversation.needsReload = false;
       }

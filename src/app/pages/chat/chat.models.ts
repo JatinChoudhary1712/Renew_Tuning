@@ -30,7 +30,6 @@ export interface SidebarConversationGroup {
   conversations: Array<{
     id: string;
     title: string;
-    subtitle: string;
     isActive: boolean;
   }>;
 }

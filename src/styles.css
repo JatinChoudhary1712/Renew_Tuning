@@ -13,6 +13,17 @@
     --muted: oklch(0.94 0.02 148);
     --muted-foreground: oklch(0.48 0.04 150);
     --sidebar: oklch(0.22 0.06 152);
+    --sidebar-border: oklch(1 0 0 / 0.1);
+    --sidebar-hover: oklch(1 0 0 / 0.1);
+    --sidebar-active: oklch(1 0 0 / 0.15);
+    --sidebar-soft: oklch(1 0 0 / 0.05);
+    --sidebar-text-muted: oklch(1 0 0 / 0.78);
+    --sidebar-text-soft: oklch(1 0 0 / 0.6);
+    --surface: oklch(0.995 0.002 145);
+    --surface-muted: oklch(0.97 0.01 148);
+    --surface-strong: oklch(1 0 0);
+    --primary-soft: oklch(0.45 0.14 152 / 0.1);
+    --primary-soft-border: oklch(0.45 0.14 152 / 0.2);
   }
 
   html,
@@ -116,24 +127,24 @@
   }
 
   .markdown-body a {
-    color: oklch(0.45 0.14 152);
+    color: var(--primary);
     text-decoration: none;
   }
 
   .markdown-body a:hover {
-    color: oklch(0.4 0.14 152);
+    color: color-mix(in oklch, var(--primary) 90%, black);
   }
 
   .markdown-body blockquote {
-    border-left: 3px solid oklch(0.90 0.03 148);
-    color: oklch(0.48 0.04 150);
+    border-left: 3px solid var(--border);
+    color: var(--muted-foreground);
     margin-left: 0;
     padding-left: 1rem;
   }
 
   .markdown-body code:not(pre code) {
-    background: oklch(0.94 0.02 148);
-    border: 1px solid oklch(0.90 0.03 148);
+    background: var(--muted);
+    border: 1px solid var(--border);
     border-radius: 0.35rem;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.85em;
@@ -168,7 +179,7 @@
 
   .markdown-body th,
   .markdown-body td {
-    border: 1px solid oklch(0.90 0.03 148);
+    border: 1px solid var(--border);
     padding: 0.6rem 0.8rem;
     text-align: left;
     white-space: nowrap;
@@ -176,12 +187,12 @@
   }
 
   .markdown-body th {
-    background: oklch(0.94 0.02 148);
+    background: var(--muted);
     font-weight: 700;
   }
 
   .markdown-body hr {
     border: 0;
-    border-top: 1px solid oklch(0.90 0.03 148);
+    border-top: 1px solid var(--border);
   }
 }

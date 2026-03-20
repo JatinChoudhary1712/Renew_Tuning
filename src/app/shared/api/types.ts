@@ -8,7 +8,37 @@ export interface ApiUser {
   isApproved?: boolean;
   monthlyLimit?: number;
   usedThisMonth?: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
+
+export interface AdminUsersPage {
+  users: ApiUser[];
+  total: number;
+  totalPages: number;
+  page: number;
+  limit: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+  nextPage: number | null;
+  prevPage: number | null;
+}
+
+export type AdminUsersListResponse = ApiResponse<{
+  result: AdminUsersPage;
+}>;
+
+export type AdminUsersExportResponse = ApiResponse<{
+  result: ApiUser[];
+}>;
+
+export interface DeleteAdminUserRequest {
+  userId: string;
+}
+
+export type DeleteAdminUserResponse = ApiResponse<{
+  userId: string;
+}>;
 
 export interface ApiConversation {
   _id: string;

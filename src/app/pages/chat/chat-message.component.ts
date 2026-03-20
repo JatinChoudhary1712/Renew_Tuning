@@ -19,12 +19,14 @@ import { Message } from './chat.models';
           class="w-full md:w-auto"
           [ngClass]="message().role === 'assistant' ? 'max-w-[calc(100%-2.5rem)] min-w-0' : 'max-w-[80%]'"
         >
+          <!-- Assistant bubbles can expand to the full remaining row width, but
+               they still need to leave room for the avatar so the row never overflows. -->
           <div
             class="rounded-2xl border px-4 py-2 text-sm leading-6"
             [ngClass]="
               message().role === 'assistant'
-                ? 'bg-white border-[oklch(0.90_0.03_148)] text-[oklch(0.18_0.03_150)]'
-                : 'bg-[oklch(0.45_0.14_152)] border-[oklch(0.45_0.14_152)] text-[oklch(0.98_0.005_145)]'
+                ? 'bg-[var(--surface-strong)] border-[var(--border)] text-[var(--foreground)]'
+                : 'bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-foreground)]'
             "
           >
             <app-markdown-renderer *ngIf="message().role === 'assistant'; else plainUserMessage" [content]="message().content" />
@@ -37,7 +39,7 @@ import { Message } from './chat.models';
             <button
               *ngIf="message().role === 'assistant'"
               type="button"
-              class="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-[oklch(0.45_0.14_152)]"
+              class="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-[var(--primary)]"
               (click)="copyRequested.emit(message())"
             >
               <lucide-icon [img]="copyIcon" [size]="12" />
@@ -48,7 +50,7 @@ import { Message } from './chat.models';
         </div>
 
         <div
-          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[oklch(0.45_0.14_152)] text-xs font-bold text-[oklch(0.98_0.005_145)]"
+          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-xs font-bold text-[var(--primary-foreground)]"
           *ngIf="message().role === 'user'"
         >
           {{ userInitial() }}

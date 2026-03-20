@@ -76,7 +76,7 @@ export class MarkdownRendererComponent implements OnChanges, AfterViewInit {
         'overflow-x-auto',
         'rounded-xl',
         'border',
-        'border-[oklch(0.90_0.03_148)]',
+        'border-[var(--border)]',
         'bg-slate-950',
         'p-4'
       );
