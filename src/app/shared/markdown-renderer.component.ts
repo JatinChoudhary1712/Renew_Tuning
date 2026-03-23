@@ -7,6 +7,7 @@ import {
   OnChanges,
   ViewChild,
   inject,
+  output,
   signal
 } from '@angular/core';
 import { NgIf } from '@angular/common';
@@ -23,12 +24,16 @@ import hljs from 'highlight.js';
       #contentHost
       class="markdown-body"
       [innerHTML]="renderedHtml()"
+      (pointerdown)="onTableInteraction($event)"
+      (wheel)="onTableInteraction($event)"
+      (touchstart)="onTableInteraction($event)"
     ></div>
   `
 })
 export class MarkdownRendererComponent implements OnChanges, AfterViewInit {
   @ViewChild('contentHost') private contentHost?: ElementRef<HTMLDivElement>;
   @Input() content = '';
+  readonly tableInteracted = output<void>();
 
   private readonly markdown = inject(MarkdownRendererService);
   private renderRequestId = 0;
@@ -50,7 +55,9 @@ export class MarkdownRendererComponent implements OnChanges, AfterViewInit {
     }
 
     this.renderedHtml.set(html);
-    queueMicrotask(() => this.enhanceCodeBlocks());
+    queueMicrotask(() => {
+      this.enhanceCodeBlocks();
+    });
   }
 
   private enhanceCodeBlocks(): void {
@@ -105,5 +112,12 @@ export class MarkdownRendererComponent implements OnChanges, AfterViewInit {
 
       pre.appendChild(copyButton);
     });
+  }
+
+  onTableInteraction(event: Event): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('table')) {
+      this.tableInteracted.emit();
+    }
   }
 }

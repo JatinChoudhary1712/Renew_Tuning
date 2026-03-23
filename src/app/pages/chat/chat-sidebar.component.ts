@@ -89,19 +89,23 @@ import { SidebarConversationGroup } from './chat.models';
 
               <div
                 *ngFor="let conv of group.conversations; trackBy: trackConversation"
-                class="conversation-menu group mb-1 flex items-center gap-2 rounded-lg px-2 py-1 transition-colors"
+                class="conversation-menu group relative mb-1 flex items-center gap-2 rounded-lg px-2 py-1 transition-colors"
                 [ngClass]="conv.isActive ? 'bg-[var(--sidebar-active)]' : 'hover:bg-[var(--sidebar-hover)]'"
               >
                 <button
                   class="min-w-0 flex-1 rounded-md py-0.5 text-left"
-                  (click)="conversationSelected.emit(conv.id)"
+                  (click)="handleConversationClick(conv.id)"
+                  (touchstart)="startLongPress(conv.id, $event)"
+                  (touchend)="endLongPress(conv.id)"
+                  (touchcancel)="cancelLongPress()"
+                  (touchmove)="cancelLongPress()"
                 >
                   <span class="block truncate text-sm font-medium leading-5 text-white">{{ conv.title }}</span>
                 </button>
 
                 <div class="relative shrink-0">
                   <button
-                    class="inline-flex h-8 w-8 items-center justify-center rounded-md text-white/60 opacity-0 transition hover:bg-[var(--sidebar-hover)] hover:text-white group-hover:opacity-100"
+                    class="hidden h-8 w-8 items-center justify-center rounded-md text-white/60 opacity-0 transition hover:bg-[var(--sidebar-hover)] hover:text-white group-hover:opacity-100 md:inline-flex"
                     [class.opacity-100]="openConversationMenuId() === conv.id"
                     type="button"
                     (click)="conversationMenuToggled.emit({ id: conv.id, event: $event })"
@@ -110,20 +114,25 @@ import { SidebarConversationGroup } from './chat.models';
                     <lucide-icon [img]="ellipsisIcon" [size]="15" />
                   </button>
 
-                  <div
-                    *ngIf="openConversationMenuId() === conv.id"
-                    class="absolute right-0 z-20 min-w-[9rem] overflow-hidden rounded-xl border border-[var(--sidebar-border)] bg-[color-mix(in_oklch,var(--sidebar)_92%,white)] p-1 shadow-xl"
-                    [ngClass]="openConversationMenuDirection() === 'up' ? 'bottom-9' : 'top-9'"
+                </div>
+
+                <div
+                  *ngIf="openConversationMenuId() === conv.id"
+                  class="absolute right-2 z-20 min-w-[10.5rem] overflow-hidden rounded-2xl border border-[var(--sidebar-border)] bg-[color-mix(in_oklch,var(--sidebar)_92%,white)] p-1.5 shadow-[0_14px_30px_rgba(0,0,0,0.22)] md:right-0 md:min-w-[9rem] md:rounded-xl md:p-1 md:shadow-xl"
+                  [ngClass]="
+                    openConversationMenuDirection() === 'up'
+                      ? 'bottom-full mb-2 md:bottom-9 md:mb-0'
+                      : 'top-full mt-2 md:top-9 md:mt-0'
+                  "
+                >
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-[15px] text-red-200 transition hover:bg-red-500/15 hover:text-red-100 md:rounded-lg md:px-3 md:py-2 md:text-sm"
+                    (click)="deleteClicked.emit(conv.id)"
                   >
-                    <button
-                      type="button"
-                      class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-200 transition hover:bg-red-500/15 hover:text-red-100"
-                      (click)="deleteClicked.emit(conv.id)"
-                    >
-                      <lucide-icon [img]="trash2Icon" [size]="14" />
-                      Delete
-                    </button>
-                  </div>
+                    <lucide-icon [img]="trash2Icon" [size]="16" class="md:[&>*]:h-[14px] md:[&>*]:w-[14px]" />
+                    Delete
+                  </button>
                 </div>
               </div>
             </div>
@@ -159,6 +168,9 @@ import { SidebarConversationGroup } from './chat.models';
   `
 })
 export class ChatSidebarComponent {
+  private longPressTimer: ReturnType<typeof window.setTimeout> | null = null;
+  private suppressNextClickForId: string | null = null;
+
   readonly open = input.required<boolean>();
   readonly collapsed = input.required<boolean>();
   readonly loading = input.required<boolean>();
@@ -194,5 +206,42 @@ export class ChatSidebarComponent {
 
   trackConversation(_index: number, conversation: SidebarConversationGroup['conversations'][number]): string {
     return conversation.id;
+  }
+
+  handleConversationClick(id: string): void {
+    if (this.suppressNextClickForId === id) {
+      this.suppressNextClickForId = null;
+      return;
+    }
+
+    this.conversationSelected.emit(id);
+  }
+
+  startLongPress(id: string, event: TouchEvent): void {
+    if (typeof window === 'undefined' || window.innerWidth >= 768) {
+      return;
+    }
+
+    this.cancelLongPress();
+    this.longPressTimer = window.setTimeout(() => {
+      this.suppressNextClickForId = id;
+      this.conversationMenuToggled.emit({ id, event });
+      this.longPressTimer = null;
+    }, 450);
+  }
+
+  endLongPress(id: string): void {
+    if (this.suppressNextClickForId === id) {
+      return;
+    }
+
+    this.cancelLongPress();
+  }
+
+  cancelLongPress(): void {
+    if (this.longPressTimer !== null) {
+      window.clearTimeout(this.longPressTimer);
+      this.longPressTimer = null;
+    }
   }
 }

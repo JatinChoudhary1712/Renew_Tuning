@@ -16,6 +16,9 @@ import { ChatMessageComponent } from './chat-message.component';
       class="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-[var(--background)] px-6 pt-6 pb-3"
       #scrollContainer
       (scroll)="scrollChanged.emit()"
+      (wheel)="interactionStarted.emit()"
+      (touchstart)="interactionStarted.emit()"
+      (pointerdown)="interactionStarted.emit()"
     >
       <div class="flex min-h-full flex-col">
         <app-chat-message
@@ -25,6 +28,7 @@ import { ChatMessageComponent } from './chat-message.component';
           [copied]="copiedMessageId() === msg.id"
           [userInitial]="userInitial()"
           (copyRequested)="copyRequested.emit($event)"
+          (contentInteracted)="interactionStarted.emit()"
         />
 
         <div *ngIf="isStreamingActiveConversation()" class="flex min-w-0 items-start gap-2">
@@ -35,7 +39,10 @@ import { ChatMessageComponent } from './chat-message.component';
             *ngIf="typingText(); else typingDotsOnly"
             class="w-full min-w-0 max-w-[calc(100%-2.5rem)] rounded-2xl border border-slate-300 bg-white px-4 py-2 text-sm leading-6"
           >
-            <app-markdown-renderer [content]="typingText()" />
+            <app-markdown-renderer
+              [content]="typingText()"
+              (tableInteracted)="interactionStarted.emit()"
+            />
             <div class="mt-2 flex gap-1">
               <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.3s]"></span>
               <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.15s]"></span>
@@ -66,6 +73,7 @@ export class ChatThreadComponent {
 
   readonly copyRequested = output<Message>();
   readonly scrollChanged = output<void>();
+  readonly interactionStarted = output<void>();
 
   getScrollElement(): HTMLDivElement | undefined {
     return this.scrollContainer?.nativeElement;
