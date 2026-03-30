@@ -380,6 +380,16 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     this.showScrollToBottom.set(!isNearBottom);
   }
 
+  pauseAutoFollow(): void {
+    if (!this.streaming()) {
+      return;
+    }
+
+    this.stickToBottom = false;
+    this.shouldAutoScroll = false;
+    this.showScrollToBottom.set(true);
+  }
+
   scrollToLatest(): void {
     this.stickToBottom = true;
     this.showScrollToBottom.set(false);

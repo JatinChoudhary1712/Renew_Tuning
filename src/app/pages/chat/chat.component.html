@@ -102,6 +102,7 @@
         [formatMessageTime]="formatMessageTime.bind(this)"
         (copyRequested)="copyMessage($event)"
         (scrollChanged)="onScroll()"
+        (interactionStarted)="pauseAutoFollow()"
       />
     </ng-template>
 

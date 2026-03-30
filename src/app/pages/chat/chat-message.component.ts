@@ -29,7 +29,11 @@ import { Message } from './chat.models';
                 : 'bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-foreground)]'
             "
           >
-            <app-markdown-renderer *ngIf="message().role === 'assistant'; else plainUserMessage" [content]="message().content" />
+            <app-markdown-renderer
+              *ngIf="message().role === 'assistant'; else plainUserMessage"
+              [content]="message().content"
+              (tableInteracted)="contentInteracted.emit()"
+            />
             <ng-template #plainUserMessage>{{ message().content }}</ng-template>
           </div>
           <div
@@ -65,6 +69,7 @@ export class ChatMessageComponent {
   readonly copied = input(false);
   readonly userInitial = input.required<string>();
   readonly copyRequested = output<Message>();
+  readonly contentInteracted = output<void>();
 
   readonly copyIcon = Copy;
 }
