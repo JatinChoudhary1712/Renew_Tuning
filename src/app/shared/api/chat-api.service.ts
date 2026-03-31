@@ -173,7 +173,10 @@ export class ChatApiService {
       });
 
       if (!response.ok) {
-        throw new Error(`Streaming request failed with status ${response.status}.`);
+        const responseText = await response.text().catch(() => '');
+        throw new Error(
+          `Streaming request failed with status ${response.status}.${responseText ? ` ${responseText}` : ''}`
+        );
       }
 
       const reader = response.body?.getReader();
@@ -184,6 +187,7 @@ export class ChatApiService {
       const decoder = new TextDecoder();
       let fullText = '';
       let pendingBuffer = '';
+      let eventCount = 0;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -192,8 +196,9 @@ export class ChatApiService {
         }
 
         pendingBuffer += decoder.decode(value, { stream: true });
-        const parsed = this.consumeStreamBuffer(pendingBuffer);
+        const parsed = this.consumeStreamBuffer(pendingBuffer, callbacks);
         pendingBuffer = parsed.remaining;
+        eventCount += parsed.eventCount;
 
         for (const chunk of parsed.chunks) {
           fullText += chunk;
@@ -201,10 +206,15 @@ export class ChatApiService {
         }
       }
 
-      const finalFlush = this.consumeStreamBuffer(`${pendingBuffer}${decoder.decode()}`, true);
+      const finalFlush = this.consumeStreamBuffer(`${pendingBuffer}${decoder.decode()}`, callbacks, true);
+      eventCount += finalFlush.eventCount;
       for (const chunk of finalFlush.chunks) {
         fullText += chunk;
         callbacks.onChunk?.(chunk);
+      }
+
+      if (!fullText.trim() && eventCount === 0) {
+        throw new Error('Streaming response ended without any assistant content or events.');
       }
 
       callbacks.onDone?.(fullText);
@@ -240,11 +250,13 @@ export class ChatApiService {
 
   private consumeStreamBuffer(
     buffer: string,
+    callbacks: StreamCallbacks,
     flushRemaining = false
-  ): { chunks: string[]; remaining: string } {
+  ): { chunks: string[]; remaining: string; eventCount: number } {
     const lines = buffer.split('\n');
     const remaining = flushRemaining ? '' : lines.pop() ?? '';
     const chunks: string[] = [];
+    let eventCount = 0;
 
     for (const rawLine of flushRemaining ? lines.concat(remaining).filter(Boolean) : lines) {
       const line = rawLine.trim();
@@ -252,23 +264,34 @@ export class ChatApiService {
         continue;
       }
 
-      chunks.push(this.parseStreamLine(line));
+      const parsed = this.parseStreamLine(line);
+      if (parsed.event) {
+        eventCount += 1;
+        callbacks.onEvent?.(parsed.event);
+      }
+      chunks.push(parsed.chunk);
     }
 
     return {
       chunks: chunks.filter((chunk) => chunk.length > 0),
-      remaining
+      remaining,
+      eventCount
     };
   }
 
-  private parseStreamLine(line: string): string {
+  private parseStreamLine(line: string): { chunk: string; event?: StreamEventPayload } {
     try {
       const payload = JSON.parse(line) as StreamEventPayload;
-      return payload.content ?? '';
+      return {
+        chunk: typeof payload.content === 'string' && payload.role === 'assistant'
+          ? payload.content
+          : '',
+        event: payload
+      };
     } catch {
       // Keep a raw-text fallback so the UI still works if the backend
       // switches to plain text for some environments.
-      return line;
+      return { chunk: line };
     }
   }
 }

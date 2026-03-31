@@ -27,7 +27,7 @@
     (resizeStarted)="startSidebarResize($event)"
   />
 
-  <main class="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--background)]">
+  <main class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--background)]">
     <header class="border-b border-[var(--border)] bg-[var(--background)]">
       <div class="flex h-12 items-center justify-between px-3 md:px-4">
         <div class="flex items-center gap-2">
@@ -97,10 +97,12 @@
         [conversation]="activeConversation"
         [userInitial]="userInitial"
         [copiedMessageId]="copiedMessageId()"
+        [streamingMessages]="streamingMessages"
         [typingText]="typingText"
         [isStreamingActiveConversation]="isStreamingActiveConversation"
         [formatMessageTime]="formatMessageTime.bind(this)"
         (copyRequested)="copyMessage($event)"
+        (toolsRequested)="openTools($event)"
         (scrollChanged)="onScroll()"
         (interactionStarted)="pauseAutoFollow()"
       />
@@ -125,6 +127,12 @@
       (keydownTriggered)="onInputKeydown($event)"
       (sendClicked)="send()"
       (abortClicked)="abort()"
+    />
+
+    <app-chat-tools-modal
+      [open]="selectedTools().length > 0"
+      [tools]="selectedTools()"
+      (closed)="closeTools()"
     />
   </main>
 

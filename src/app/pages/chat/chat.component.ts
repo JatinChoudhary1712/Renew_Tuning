@@ -18,6 +18,7 @@ import { ChatThreadComponent } from './chat-thread.component';
 import { ChatInputBarComponent } from './chat-input-bar.component';
 import { ChatDeleteModalComponent } from './chat-delete-modal.component';
 import { ChatToasterComponent } from './chat-toaster.component';
+import { ChatToolsModalComponent } from './chat-tools-modal.component';
 import { ChatStateService } from './chat-state.service';
 import { Conversation, ConversationGroup, Message, SidebarConversationGroup } from './chat.models';
 
@@ -36,7 +37,8 @@ import { Conversation, ConversationGroup, Message, SidebarConversationGroup } fr
     ChatThreadComponent,
     ChatInputBarComponent,
     ChatDeleteModalComponent,
-    ChatToasterComponent
+    ChatToasterComponent,
+    ChatToolsModalComponent
   ],
   templateUrl: './chat.component.html'
 })
@@ -72,6 +74,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   pendingDeleteConversationId = signal<string | null>(null);
   toasts = this.chatState.toasts;
   copiedMessageId = signal<string | null>(null);
+  selectedTools = signal<Message[]>([]);
 
   // Empty-state quick prompts.
   readonly suggestions = [
@@ -83,6 +86,10 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
   get typingText(): string {
     return this.chatState.typingText();
+  }
+
+  get streamingMessages(): Message[] {
+    return this.chatState.streamingMessages();
   }
 
   // Scroll-follow stays local to the container because it is tied to DOM state,
@@ -216,6 +223,14 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
   toggleProfile(): void {
     this.profileOpen.update((value) => !value);
+  }
+
+  openTools(tools: Message[]): void {
+    this.selectedTools.set(tools);
+  }
+
+  closeTools(): void {
+    this.selectedTools.set([]);
   }
 
   startSidebarResize(event: MouseEvent): void {
@@ -478,6 +493,11 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     await this.chatState.sendMessage(text, {
       onUserMessageAdded: () => this.requestBottomScroll('auto'),
       onChunk: () => {
+        if (this.stickToBottom) {
+          this.requestBottomScroll('auto');
+        }
+      },
+      onStreamStateChanged: () => {
         if (this.stickToBottom) {
           this.requestBottomScroll('auto');
         }

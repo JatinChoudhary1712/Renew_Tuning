@@ -1,8 +1,18 @@
 export interface Message {
   id: string;
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'step_update' | 'tool';
   content: string;
   time: Date;
+  name?: string;
+  runId?: string;
+  description?: string;
+  goal?: string;
+  status?: 'started' | 'completed' | 'failed';
+}
+
+export interface MessageGroup {
+  kind: 'user' | 'assistant';
+  messages: Message[];
 }
 
 export interface Conversation {

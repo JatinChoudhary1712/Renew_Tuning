@@ -71,9 +71,19 @@ export interface ApiConversationDetail {
 export interface ApiMessage {
   id: string;
   conversationId: string;
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'step_update' | 'tool';
   content: string;
   createdAt: string;
+  name?: string;
+  runId?: string;
+  description?: string;
+  goal?: string;
+  reasoning?: string;
+  tools?: Array<{
+    name?: string;
+    content: string;
+    run_id?: string;
+  }>;
 }
 
 export interface SignInRequest {
@@ -128,6 +138,12 @@ export interface ConversationChatEntry {
   createdAt: string;
   id: string;
   workflow?: WorkflowReference;
+  reasoning?: string;
+  tools?: Array<{
+    name?: string;
+    content: string;
+    run_id?: string;
+  }>;
 }
 
 export interface UpdateConversationRequest {
@@ -177,7 +193,7 @@ export interface StreamMessageRequest {
   chat?: ConversationChatEntry[];
   workflow_name?: string;
   messages: Array<{
-    role: 'user' | 'assistant' | 'system';
+    role: 'user' | 'assistant' | 'system' | 'step_update' | 'tool';
     content: string;
   }>;
 }
@@ -189,12 +205,21 @@ export interface StreamChunk {
 }
 
 export interface StreamEventPayload {
-  role?: 'user' | 'assistant' | 'system';
-  content?: string;
+  role?: 'user' | 'assistant' | 'system' | 'step_update' | 'tool';
+  content?: unknown;
+  name?: string;
+  run_id?: string;
+  runId?: string;
+  step_id?: string;
+  stepId?: string;
+  description?: string;
+  goal?: string;
+  status?: 'started' | 'completed' | 'failed';
 }
 
 export interface StreamCallbacks {
   onChunk?: (chunk: string) => void;
+  onEvent?: (event: StreamEventPayload) => void;
   onDone?: (fullText: string) => void;
   onError?: (error: Error) => void;
 }
