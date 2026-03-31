@@ -8,6 +8,7 @@ import {
   ApiMessage,
   ConversationChatEntry,
   CreateConversationResponse,
+  StreamEventPayload,
   StreamHandle,
   UpdateConversationRequest,
   WorkflowReference
@@ -17,6 +18,7 @@ import { Conversation, ConversationGroup, Message, ToastMessage } from './chat.m
 interface SendHooks {
   onUserMessageAdded?: () => void;
   onChunk?: () => void;
+  onStreamStateChanged?: () => void;
   onAssistantMessageAdded?: () => void;
 }
 
@@ -33,6 +35,7 @@ export class ChatStateService {
   readonly activeConversationId = signal<string | null>(null);
   readonly toasts = signal<ToastMessage[]>([]);
   readonly typingText = signal('');
+  readonly streamingMessages = signal<Message[]>([]);
 
   private currentStream?: StreamHandle;
   private readonly workflowName = 'chat_agent';
@@ -198,19 +201,29 @@ export class ChatStateService {
       return;
     }
 
-    conversation.messages.push({
+    const userMessage: Message = {
       id: this.createLocalId('message'),
       role: 'user',
       content: trimmed,
       time: new Date()
+    };
+
+    const nextTitle =
+      !conversation.title || conversation.title === 'New conversation'
+        ? this.truncateTitle(trimmed)
+        : conversation.title;
+
+    this.replaceConversation(conversation.id, {
+      ...conversation,
+      title: nextTitle,
+      messages: [...conversation.messages, userMessage]
     });
 
-    if (!conversation.title || conversation.title === 'New conversation') {
-      conversation.title = this.truncateTitle(trimmed);
-    }
-
     hooks.onUserMessageAdded?.();
-    this.streamConversation(conversation, hooks);
+    this.streamConversation(
+      this.conversations().find((conv) => conv.id === conversation!.id) ?? conversation,
+      hooks
+    );
   }
 
   abortStream(): void {
@@ -219,6 +232,7 @@ export class ChatStateService {
     this.streaming.set(false);
     this.streamingConversationId.set(null);
     this.typingText.set('');
+    this.streamingMessages.set([]);
   }
 
   private createConversation(title: string): Conversation {
@@ -248,34 +262,59 @@ export class ChatStateService {
     this.streaming.set(true);
     this.streamingConversationId.set(conversation.id);
     this.typingText.set('');
+    this.streamingMessages.set([]);
 
     const prompt = conversation.messages[conversation.messages.length - 1]?.content ?? '';
+    let sawFirstChunk = false;
+    console.info('[chat] stream start', {
+      chatId: conversation.id,
+      backendId: conversation.backendId,
+      promptPreview: prompt.slice(0, 80)
+    });
     this.currentStream = this.chatApi.streamAssistantResponse(
       {
         conversationId: conversation.backendId,
-        chat: this.buildChatPayload(conversation),
+        chat: this.buildStreamingChatPayload(conversation),
         workflow_name: this.workflowName,
-        messages: conversation.messages.map((message) => ({
+        messages: conversation.messages
+          .filter((message) => message.role === 'user' || message.role === 'assistant')
+          .map((message) => ({
           role: message.role,
           content: message.content
         }))
       },
       {
         onChunk: (chunk) => {
-          this.typingText.update((value) => value + chunk);
+          if (!sawFirstChunk) {
+            sawFirstChunk = true;
+            console.info('[chat] first stream chunk received', {
+              chatId: conversation.id,
+              chunkPreview: chunk.slice(0, 80)
+            });
+          }
+          this.appendStreamingAssistantChunk(chunk);
           hooks.onChunk?.();
         },
+        onEvent: (event) => {
+          this.handleStreamEvent(event);
+          hooks.onStreamStateChanged?.();
+        },
         onDone: (fullText) => {
+          console.info('[chat] stream done', {
+            chatId: conversation.id,
+            contentLength: fullText.length,
+            sawFirstChunk
+          });
           void this.finishStream(conversation!.id, prompt, fullText, hooks);
         },
-        onError: () => {
+        onError: (error) => {
           this.streaming.set(false);
           this.streamingConversationId.set(null);
           this.typingText.set('');
           this.currentStream = undefined;
           // A failed stream should not automatically drop the user prompt. We
           // try to persist the partial state so reopening the chat is still consistent.
-          void this.handleStreamFailure(conversation!.id);
+          void this.handleStreamFailure(conversation!.id, error);
         }
       }
     );
@@ -296,57 +335,91 @@ export class ChatStateService {
     const conversation = this.conversations().find((conv) => conv.id === chatId);
     if (!conversation) {
       this.typingText.set('');
+      this.streamingMessages.set([]);
       return;
     }
 
-    if (conversation.title === 'New conversation' && conversation.messages.length === 1) {
-      conversation.title = this.truncateTitle(prompt);
-    }
+    const nextTitle =
+      conversation.title === 'New conversation' && conversation.messages.length === 1
+        ? this.truncateTitle(prompt)
+        : conversation.title;
+    const finalizedMessages = this.finalizeStreamingMessages(response);
+    const nextConversation: Conversation = {
+      ...conversation,
+      title: nextTitle,
+      messages: [...conversation.messages, ...finalizedMessages]
+    };
 
-    conversation.messages.push({
-      id: this.createLocalId('message'),
-      role: 'assistant',
-      content: response,
-      time: new Date()
-    });
+    this.replaceConversation(chatId, nextConversation);
     this.typingText.set('');
+    this.streamingMessages.set([]);
     hooks.onAssistantMessageAdded?.();
 
     try {
-      await this.syncConversationUpdate(conversation);
+      await this.syncConversationUpdate(nextConversation);
       // Usage should only move after the backend accepts the updated conversation.
       this.appState.incrementCurrentUserUsage();
-      conversation.needsReload = false;
+      this.replaceConversation(chatId, {
+        ...nextConversation,
+        needsReload: false
+      });
     } catch {
-      conversation.needsReload = true;
+      this.replaceConversation(chatId, {
+        ...nextConversation,
+        needsReload: true
+      });
       this.showToast('Failed to save chat changes.', 'error');
-      if (conversation.backendId) {
-        await this.selectConversation(conversation.id);
+      if (nextConversation.backendId) {
+        await this.selectConversation(nextConversation.id);
       }
     }
   }
 
-  private async handleStreamFailure(chatId: string): Promise<void> {
+  private async handleStreamFailure(chatId: string, error?: Error): Promise<void> {
     const conversation = this.conversations().find((conv) => conv.id === chatId);
     if (!conversation) {
-      this.showToast('Failed to stream assistant response.', 'error');
+      console.error('Chat stream failed before the conversation could be resolved.', error);
+      this.showToast(this.getStreamFailureMessage(error), 'error');
       return;
     }
+
+    console.error('Chat stream failed. Persisting the current prompt state.', {
+      chatId,
+      backendId: conversation.backendId,
+      error
+    });
 
     try {
       if (conversation.backendId) {
         // Persist the user's prompt even when the assistant stream dies midway.
         await this.syncConversationUpdate(conversation);
-        conversation.needsReload = false;
+        this.replaceConversation(conversation.id, {
+          ...conversation,
+          needsReload: false
+        });
       }
     } catch {
-      conversation.needsReload = true;
+      this.replaceConversation(conversation.id, {
+        ...conversation,
+        needsReload: true
+      });
       if (conversation.backendId) {
         await this.selectConversation(conversation.id);
       }
     } finally {
-      this.showToast('Failed to stream assistant response.', 'error');
+      this.streamingMessages.set([]);
+      this.typingText.set('');
+      this.showToast(this.getStreamFailureMessage(error), 'error');
     }
+  }
+
+  private getStreamFailureMessage(error?: Error): string {
+    const detail = error?.message?.trim();
+    if (!detail) {
+      return 'Failed to stream assistant response. Saving your prompt instead.';
+    }
+
+    return `Failed to stream assistant response. Saving your prompt instead. ${detail}`;
   }
 
   private async ensureRemoteConversation(
@@ -369,10 +442,13 @@ export class ChatStateService {
         throw new Error('Conversation id missing from create response.');
       }
 
-      conversation.backendId = backendId;
-      conversation.title = response.data.name || conversation.title;
-      conversation.createdAt = new Date(response.data.createdAt || conversation.createdAt);
-      conversation.needsReload = false;
+      this.replaceConversation(conversation.id, {
+        ...conversation,
+        backendId,
+        title: response.data.name || conversation.title,
+        createdAt: new Date(response.data.createdAt || conversation.createdAt),
+        needsReload: false
+      });
     } catch {
       this.showToast('Failed to create chat.', 'error');
       throw new Error('Failed to create chat.');
@@ -384,14 +460,79 @@ export class ChatStateService {
   }
 
   private buildChatPayload(conversation: Conversation): ConversationChatEntry[] {
-    return conversation.messages.map((message) => ({
-      role: message.role,
-      content: message.content,
-      files: [],
-      createdAt: message.time.toISOString(),
-      id: String(message.id),
-      workflow: this.workflowReference
-    }));
+    const entries: ConversationChatEntry[] = [];
+    const messages = conversation.messages;
+
+    for (let index = 0; index < messages.length; index += 1) {
+      const message = messages[index];
+
+      if (message.role === 'user') {
+        entries.push({
+          role: 'user',
+          content: message.content,
+          files: [],
+          createdAt: message.time.toISOString(),
+          id: String(message.id),
+          workflow: this.workflowReference
+        });
+        continue;
+      }
+
+      if (message.role !== 'assistant') {
+        continue;
+      }
+
+      const relatedSteps: string[] = [];
+      const relatedTools: NonNullable<ConversationChatEntry['tools']> = [];
+
+      for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+        const previous = messages[cursor];
+        if (previous.role === 'user' || previous.role === 'assistant') {
+          break;
+        }
+
+        if (previous.role === 'step_update') {
+          relatedSteps.unshift(this.serializeStepUpdate(previous));
+        }
+
+        if (previous.role === 'tool') {
+          relatedTools.unshift({
+            name: previous.name,
+            content: previous.content,
+            run_id: previous.runId
+          });
+        }
+      }
+
+      entries.push({
+        role: 'assistant',
+        content: message.content,
+        files: [],
+        createdAt: message.time.toISOString(),
+        id: String(message.id),
+        workflow: this.workflowReference,
+        ...(relatedSteps.length ? { reasoning: relatedSteps.join('\n\n') } : {}),
+        ...(relatedTools.length ? { tools: relatedTools } : {})
+      });
+    }
+
+    return entries;
+  }
+
+  private buildStreamingChatPayload(conversation: Conversation): ConversationChatEntry[] {
+    return conversation.messages
+      .filter(
+        (message): message is Message & { role: 'user' | 'assistant' } =>
+          message.role === 'user' || message.role === 'assistant'
+      )
+      .map((message) => ({
+        role: message.role,
+        content: message.content,
+        files: [],
+        createdAt: message.time.toISOString(),
+        id: String(message.id),
+        workflow: this.workflowReference
+      }));
   }
 
   private async syncConversationUpdate(conversation: Conversation): Promise<void> {
@@ -402,6 +543,12 @@ export class ChatStateService {
       workflow_name: this.workflowName
     };
 
+    console.info('[chat] updateConversation PUT', {
+      chatId: conversation.id,
+      backendId: conversation.backendId,
+      messageCount: conversation.messages.length,
+      lastRole: conversation.messages[conversation.messages.length - 1]?.role
+    });
     await firstValueFrom(this.chatApi.updateConversation(payload));
   }
 
@@ -417,23 +564,226 @@ export class ChatStateService {
   }
 
   private mapApiMessages(messages: ApiConversationDetail['chats']): Message[] {
-    return messages.map((message, index) => this.mapApiMessage(message, index));
+    return messages.flatMap((message, index) => this.expandApiMessage(message, index));
   }
 
-  private mapApiMessage(message: ApiMessage | Record<string, unknown>, index: number): Message {
+  private expandApiMessage(message: ApiMessage | Record<string, unknown>, index: number): Message[] {
     const raw = message as {
       _id?: string;
       id?: string;
-      role?: 'user' | 'assistant';
+      role?: 'user' | 'assistant' | 'step_update' | 'tool';
       content?: string;
       createdAt?: string;
+      name?: string;
+      runId?: string;
+      run_id?: string;
+      description?: string;
+      goal?: string;
+      status?: 'started' | 'completed' | 'failed';
+      reasoning?: string;
+      tools?: Array<{
+        name?: string;
+        content?: unknown;
+        run_id?: string;
+      }>;
     };
-    return {
-      id: raw.id || raw._id || `${raw.role === 'user' ? 'user' : 'assistant'}:${index}:${raw.createdAt ?? Date.now()}`,
-      role: raw.role === 'user' ? 'user' : 'assistant',
-      content: raw.content ?? '',
-      time: new Date(raw.createdAt ?? Date.now())
+    const baseId = raw.id || raw._id || `${raw.role ?? 'assistant'}:${index}:${raw.createdAt ?? Date.now()}`;
+    const baseMessage: Message = {
+      id: baseId,
+      role: this.normalizeRole(raw.role),
+      content: this.normalizeMessageContent(raw.content),
+      time: new Date(raw.createdAt ?? Date.now()),
+      name: raw.name,
+      runId: raw.runId ?? raw.run_id,
+      description: raw.description,
+      goal: raw.goal,
+      status: raw.status
     };
+
+    if (baseMessage.role !== 'assistant') {
+      return [baseMessage];
+    }
+
+    const messagesToShow: Message[] = [];
+    const reasoning = typeof raw.reasoning === 'string' ? raw.reasoning.trim() : '';
+    if (reasoning) {
+      messagesToShow.push({
+        id: `${baseId}:reasoning`,
+        role: 'step_update',
+        content: reasoning,
+        time: baseMessage.time,
+        description: 'Thought'
+      });
+    }
+
+    for (const [toolIndex, tool] of (raw.tools ?? []).entries()) {
+      messagesToShow.push({
+        id: `${baseId}:tool:${toolIndex}`,
+        role: 'tool',
+        content: this.normalizeMessageContent(tool.content),
+        time: baseMessage.time,
+        name: tool.name,
+        runId: tool.run_id
+      });
+    }
+
+    messagesToShow.push(baseMessage);
+    return messagesToShow;
+  }
+
+  private serializeStepUpdate(step: Message): string {
+    const description = step.description?.trim();
+    const goal = step.goal?.trim() || step.content?.trim();
+
+    if (description && goal) {
+      return `${description}\n${goal}`;
+    }
+
+    return description || goal || '';
+  }
+
+  private normalizeRole(role?: 'user' | 'assistant' | 'step_update' | 'tool'): Message['role'] {
+    switch (role) {
+      case 'user':
+      case 'step_update':
+      case 'tool':
+        return role;
+      default:
+        return 'assistant';
+    }
+  }
+
+  private appendStreamingAssistantChunk(chunk: string): void {
+    if (!chunk) {
+      return;
+    }
+
+    const timestamp = new Date();
+    this.typingText.update((value) => value + chunk);
+    this.streamingMessages.update((messages) => {
+      const next = [...messages];
+      const last = next[next.length - 1];
+
+      if (last?.role === 'assistant') {
+        next[next.length - 1] = {
+          ...last,
+          content: last.content + chunk,
+          time: timestamp
+        };
+        return next;
+      }
+
+      next.push({
+        id: this.createLocalId('message'),
+        role: 'assistant',
+        content: chunk,
+        time: timestamp
+      });
+      return next;
+    });
+  }
+
+  private handleStreamEvent(event: StreamEventPayload): void {
+    switch (event.role) {
+      case 'tool':
+        this.pushStreamingTool(event);
+        break;
+      case 'step_update':
+        this.upsertStreamingStepUpdate(event);
+        break;
+      default:
+        break;
+    }
+  }
+
+  private pushStreamingTool(event: StreamEventPayload): void {
+    this.streamingMessages.update((messages) => [
+      ...messages,
+      {
+        id: this.createLocalId('message'),
+        role: 'tool',
+        content: this.normalizeMessageContent(event.content),
+        time: new Date(),
+        name: event.name,
+        runId: event.run_id ?? event.runId
+      }
+    ]);
+  }
+
+  private upsertStreamingStepUpdate(event: StreamEventPayload): void {
+    const stepKey = event.step_id ?? event.stepId ?? this.createLocalId('message');
+
+    this.streamingMessages.update((messages) => {
+      const next = [...messages];
+      const existingIndex = next.findIndex(
+        (message) => message.role === 'step_update' && message.runId === stepKey
+      );
+
+      const nextMessage: Message = {
+        id: existingIndex >= 0 ? next[existingIndex].id : this.createLocalId('message'),
+        role: 'step_update',
+        content: this.normalizeMessageContent(event.content),
+        time: new Date(),
+        runId: stepKey,
+        description: event.description,
+        goal: event.goal,
+        status: event.status
+      };
+
+      if (existingIndex >= 0) {
+        next[existingIndex] = {
+          ...next[existingIndex],
+          ...nextMessage,
+          description: event.description ?? next[existingIndex].description,
+          goal: event.goal ?? next[existingIndex].goal,
+          content: nextMessage.content || next[existingIndex].content
+        };
+        return next;
+      }
+
+      next.push(nextMessage);
+      return next;
+    });
+  }
+
+  private finalizeStreamingMessages(fullText: string): Message[] {
+    const current = this.streamingMessages();
+    if (current.length) {
+      return current.map((message) =>
+        message.role === 'assistant' && !message.content && fullText
+          ? { ...message, content: fullText }
+          : message
+      );
+    }
+
+    if (!fullText) {
+      return [];
+    }
+
+    return [
+      {
+        id: this.createLocalId('message'),
+        role: 'assistant',
+        content: fullText,
+        time: new Date()
+      }
+    ];
+  }
+
+  private normalizeMessageContent(content: unknown): string {
+    if (typeof content === 'string') {
+      return content;
+    }
+
+    if (content == null) {
+      return '';
+    }
+
+    try {
+      return JSON.stringify(content, null, 2);
+    } catch {
+      return String(content);
+    }
   }
 
   private getConversationGroupLabel(date: Date): string {
@@ -464,5 +814,11 @@ export class ChatStateService {
     window.setTimeout(() => {
       this.toasts.update((list) => list.filter((toast) => toast.id !== id));
     }, 2400);
+  }
+
+  private replaceConversation(id: string, nextConversation: Conversation): void {
+    this.conversations.update((list) =>
+      list.map((conversation) => (conversation.id === id ? nextConversation : conversation))
+    );
   }
 }

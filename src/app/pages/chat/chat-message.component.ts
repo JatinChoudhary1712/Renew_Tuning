@@ -1,53 +1,129 @@
-import { Component, input, output } from '@angular/core';
-import { NgClass, NgIf } from '@angular/common';
-import { Copy, LucideAngularModule } from 'lucide-angular';
+import { Component, computed, input, output, signal } from '@angular/core';
+import { NgClass, NgFor, NgIf } from '@angular/common';
+import { ChevronDown, Copy, LucideAngularModule, Wrench } from 'lucide-angular';
 import { MarkdownRendererComponent } from '../../shared/markdown-renderer.component';
-import { Message } from './chat.models';
+import { Message, MessageGroup } from './chat.models';
 
 @Component({
   standalone: true,
   selector: 'app-chat-message',
-  imports: [NgIf, NgClass, LucideAngularModule, MarkdownRendererComponent],
+  imports: [NgIf, NgFor, NgClass, LucideAngularModule, MarkdownRendererComponent],
   template: `
     <div class="mb-4">
-      <div class="flex min-w-0 items-start gap-2" [class.justify-end]="message().role === 'user'">
-        <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center" *ngIf="message().role === 'assistant'">
+      <div class="flex min-w-0 items-start gap-2" [class.justify-end]="group().kind === 'user'">
+        <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center" *ngIf="group().kind === 'assistant'">
           <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
         </div>
 
         <div
           class="w-full md:w-auto"
-          [ngClass]="message().role === 'assistant' ? 'max-w-[calc(100%-2.5rem)] min-w-0' : 'max-w-[80%]'"
+          [ngClass]="group().kind === 'assistant' ? 'max-w-[calc(100%-2.5rem)] min-w-0' : 'max-w-[80%]'"
         >
-          <!-- Assistant bubbles can expand to the full remaining row width, but
-               they still need to leave room for the avatar so the row never overflows. -->
-          <div
-            class="rounded-2xl border px-4 py-2 text-sm leading-6"
-            [ngClass]="
-              message().role === 'assistant'
-                ? 'bg-[var(--surface-strong)] border-[var(--border)] text-[var(--foreground)]'
-                : 'bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-foreground)]'
-            "
-          >
-            <app-markdown-renderer
-              *ngIf="message().role === 'assistant'; else plainUserMessage"
-              [content]="message().content"
-              (tableInteracted)="contentInteracted.emit()"
-            />
-            <ng-template #plainUserMessage>{{ message().content }}</ng-template>
-          </div>
+          <ng-container *ngIf="group().kind === 'assistant'; else userBubble">
+            <div
+              *ngIf="hasVisibleAssistantSurface()"
+              class="overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface-strong)] shadow-[0_14px_28px_rgba(15,23,42,0.05)]"
+            >
+            <div
+              *ngIf="stepUpdates().length"
+              class="chat-insight-card"
+            >
+                <button
+                  type="button"
+                  class="chat-insight-summary flex w-full cursor-pointer items-start justify-between gap-3 px-4 py-3 text-left"
+                  (click)="toggleInsight()"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-3">
+                      <span class="mt-0.5 min-w-0 flex-1 text-[15px] font-semibold leading-6 text-[var(--foreground)]">
+                        <span
+                          class="inline-block max-w-full truncate align-top"
+                          [class.chat-thinking-text]="isThinkingActive()"
+                        >
+                          {{ insightLabel() }}
+                        </span>
+                      </span>
+                      <div class="inline-flex shrink-0 items-center gap-2">
+                        <lucide-icon
+                          [img]="chevronDownIcon"
+                          [size]="14"
+                          class="transition-transform"
+                          [class.rotate-180]="insightExpanded()"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </button>
+                <div *ngIf="insightExpanded()" class="border-t border-[var(--border)] px-4 py-4">
+                  <div class="border-l border-[color-mix(in_oklch,var(--border)_70%,white)] pl-4">
+                  <div *ngFor="let step of stepUpdates(); let last = last" class="pb-5 last:pb-0">
+                    <div class="min-w-0">
+                        <div class="text-[17px] font-semibold italic leading-7 text-[var(--foreground)]">
+                          <span
+                            class="min-w-0 flex-1"
+                            [class.chat-thinking-text]="isActiveStep(step)"
+                          >
+                            {{ step.description || 'Thinking step' }}
+                          </span>
+                        </div>
+                        <div class="mt-2 text-[15px] italic leading-7 text-[var(--muted-foreground)]">
+                          {{ step.goal || step.content }}
+                        </div>
+                    </div>
+                    <div *ngIf="!last" class="mt-4 border-b border-[var(--border)]"></div>
+                  </div>
+                  </div>
+                </div>
+            </div>
+
+              <div
+                *ngIf="hasAssistantResponse()"
+                class="px-4 pt-6 pb-4"
+                [ngClass]="stepUpdates().length ? 'border-t border-[var(--border)]' : ''"
+              >
+                <div class="text-sm leading-7 text-[var(--foreground)]">
+                  <app-markdown-renderer
+                    [content]="assistantContent()"
+                    (tableInteracted)="contentInteracted.emit()"
+                  />
+                </div>
+                <div *ngIf="streaming()" class="chat-thinking-dots mt-3">
+                  <span class="chat-thinking-dot"></span>
+                  <span class="chat-thinking-dot"></span>
+                  <span class="chat-thinking-dot"></span>
+                </div>
+              </div>
+            </div>
+          </ng-container>
+
+          <ng-template #userBubble>
+            <div class="rounded-[18px] border border-[var(--primary)] bg-[var(--primary)] px-4 py-2 text-sm leading-6 text-[var(--primary-foreground)]">
+              {{ primaryMessage().content }}
+            </div>
+          </ng-template>
+
           <div
             class="mt-2 flex items-center gap-3 px-1 text-xs text-slate-500"
-            [class.justify-end]="message().role === 'user'"
+            *ngIf="!streaming()"
+            [class.justify-end]="group().kind === 'user'"
           >
             <button
-              *ngIf="message().role === 'assistant'"
+              *ngIf="group().kind === 'assistant' && hasAssistantResponse()"
               type="button"
               class="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-[var(--primary)]"
-              (click)="copyRequested.emit(message())"
+              (click)="copyRequested.emit(primaryAssistantMessage())"
             >
               <lucide-icon [img]="copyIcon" [size]="12" />
               {{ copied() ? 'Copied' : 'Copy' }}
+            </button>
+            <button
+              *ngIf="group().kind === 'assistant' && toolMessages().length"
+              type="button"
+              class="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-[var(--primary)]"
+              (click)="toolsRequested.emit(toolMessages())"
+            >
+              <lucide-icon [img]="wrenchIcon" [size]="12" />
+              Tools
             </button>
             <span>{{ formattedTime() }}</span>
           </div>
@@ -55,7 +131,7 @@ import { Message } from './chat.models';
 
         <div
           class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-xs font-bold text-[var(--primary-foreground)]"
-          *ngIf="message().role === 'user'"
+          *ngIf="group().kind === 'user'"
         >
           {{ userInitial() }}
         </div>
@@ -64,12 +140,75 @@ import { Message } from './chat.models';
   `
 })
 export class ChatMessageComponent {
-  readonly message = input.required<Message>();
+  readonly insightExpanded = signal(false);
+  readonly group = input.required<MessageGroup>();
   readonly formattedTime = input.required<string>();
   readonly copied = input(false);
   readonly userInitial = input.required<string>();
+  readonly streaming = input(false);
   readonly copyRequested = output<Message>();
+  readonly toolsRequested = output<Message[]>();
   readonly contentInteracted = output<void>();
 
   readonly copyIcon = Copy;
+  readonly chevronDownIcon = ChevronDown;
+  readonly wrenchIcon = Wrench;
+
+  readonly toolMessages = computed(() =>
+    this.group().messages.filter((message) => message.role === 'tool')
+  );
+
+  readonly stepUpdates = computed(() =>
+    this.group().messages.filter((message) => message.role === 'step_update')
+  );
+
+  readonly assistantContent = computed(() =>
+    this.group().messages
+      .filter((message) => message.role === 'assistant')
+      .map((message) => message.content)
+      .join('')
+  );
+
+  readonly hasAssistantResponse = computed(() =>
+    this.group().messages.some((message) => message.role === 'assistant')
+  );
+
+  readonly hasVisibleAssistantSurface = computed(() =>
+    this.hasAssistantResponse() || this.stepUpdates().length > 0
+  );
+
+  readonly insightLabel = computed(() => {
+    const activeStep = this.stepUpdates().find((message) => message.status !== 'completed');
+    if (activeStep?.description) {
+      return activeStep.description;
+    }
+
+    return this.stepUpdates().length ? 'Thought' : 'Thought';
+  });
+
+  readonly isThinkingActive = computed(() =>
+    this.streaming() && this.stepUpdates().some((message) => message.status !== 'completed')
+  );
+
+  primaryMessage(): Message {
+    return this.group().messages[0];
+  }
+
+  primaryAssistantMessage(): Message {
+    for (let index = this.group().messages.length - 1; index >= 0; index -= 1) {
+      if (this.group().messages[index].role === 'assistant') {
+        return this.group().messages[index];
+      }
+    }
+
+    return this.group().messages[this.group().messages.length - 1];
+  }
+
+  isActiveStep(step: Message): boolean {
+    return this.streaming() && step.status !== 'completed';
+  }
+
+  toggleInsight(): void {
+    this.insightExpanded.update((value) => !value);
+  }
 }

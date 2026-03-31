@@ -55,9 +55,92 @@
       transform: translateY(0) scale(1);
     }
   }
+
+  @keyframes thinking-pulse {
+    0%,
+    100% {
+      opacity: 0.35;
+      transform: scale(0.72);
+    }
+
+    40% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes thinking-text-shimmer {
+    0% {
+      background-position: 200% 50%;
+      opacity: 0.78;
+    }
+
+    50% {
+      background-position: 100% 50%;
+      opacity: 1;
+    }
+
+    100% {
+      background-position: 0% 50%;
+      opacity: 0.82;
+    }
+  }
 }
 
 @layer components {
+  .chat-insight-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .chat-insight-card summary::marker {
+    content: "";
+  }
+
+  .chat-insight-card[open] .chat-insight-chevron {
+    transform: rotate(180deg);
+  }
+
+  .chat-thinking-dots {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.28rem;
+  }
+
+  .chat-thinking-dot {
+    animation: thinking-pulse 1.15s ease-in-out infinite;
+    background: color-mix(in oklch, var(--primary) 88%, white);
+    border-radius: 9999px;
+    box-shadow: 0 0 0.5rem color-mix(in oklch, var(--primary) 28%, transparent);
+    display: inline-block;
+    height: 0.38rem;
+    width: 0.38rem;
+  }
+
+  .chat-thinking-dot:nth-child(2) {
+    animation-delay: 0.16s;
+  }
+
+  .chat-thinking-dot:nth-child(3) {
+    animation-delay: 0.32s;
+  }
+
+  .chat-thinking-text {
+    animation: thinking-text-shimmer 1.8s linear infinite;
+    background-image: linear-gradient(
+      90deg,
+      color-mix(in oklch, var(--foreground) 92%, white) 0%,
+      color-mix(in oklch, var(--primary) 62%, white) 40%,
+      color-mix(in oklch, var(--foreground) 88%, white) 70%,
+      color-mix(in oklch, var(--foreground) 92%, white) 100%
+    );
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    display: inline-block;
+    will-change: background-position, opacity;
+  }
+
   .markdown-body {
     color: inherit;
     font-size: 0.95rem;
