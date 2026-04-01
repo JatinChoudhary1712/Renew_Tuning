@@ -27,6 +27,7 @@ import { ChatMessageComponent } from './chat-message.component';
           [copied]="isGroupCopied(group)"
           [userInitial]="userInitial()"
           (copyRequested)="emitCopyForGroup(group)"
+          (downloadRequested)="emitDownloadForGroup(group)"
           (toolsRequested)="toolsRequested.emit($event)"
           (contentInteracted)="interactionStarted.emit()"
         />
@@ -39,6 +40,7 @@ import { ChatMessageComponent } from './chat-message.component';
           [userInitial]="userInitial()"
           [streaming]="true"
           (copyRequested)="copyRequested.emit($event)"
+          (downloadRequested)="downloadRequested.emit($event)"
           (toolsRequested)="toolsRequested.emit($event)"
           (contentInteracted)="interactionStarted.emit()"
         />
@@ -69,6 +71,7 @@ export class ChatThreadComponent {
   readonly formatMessageTime = input.required<(time: Date) => string>();
 
   readonly copyRequested = output<Message>();
+  readonly downloadRequested = output<Message>();
   readonly toolsRequested = output<Message[]>();
   readonly scrollChanged = output<void>();
   readonly interactionStarted = output<void>();
@@ -142,6 +145,13 @@ export class ChatThreadComponent {
     const assistant = this.getFinalAssistantMessage(group);
     if (assistant) {
       this.copyRequested.emit(assistant);
+    }
+  }
+
+  emitDownloadForGroup(group: MessageGroup): void {
+    const assistant = this.getFinalAssistantMessage(group);
+    if (assistant) {
+      this.downloadRequested.emit(assistant);
     }
   }
 

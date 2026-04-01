@@ -102,6 +102,7 @@
         [isStreamingActiveConversation]="isStreamingActiveConversation"
         [formatMessageTime]="formatMessageTime.bind(this)"
         (copyRequested)="copyMessage($event)"
+        (downloadRequested)="downloadMessagePdf($event)"
         (toolsRequested)="openTools($event)"
         (scrollChanged)="onScroll()"
         (interactionStarted)="pauseAutoFollow()"
@@ -119,6 +120,7 @@
       [showScrollToBottom]="showScrollToBottom()"
       [restrictionMessage]="chatRestrictionMessage"
       [canSend]="canSend"
+      [canDownload]="canDownloadChat"
       [draftMessage]="draftMessage()"
       [streaming]="streaming()"
       (scrollToLatestClicked)="scrollToLatest()"
@@ -127,6 +129,7 @@
       (keydownTriggered)="onInputKeydown($event)"
       (sendClicked)="send()"
       (abortClicked)="abort()"
+      (downloadClicked)="downloadConversationPdf()"
     />
 
     <app-chat-tools-modal

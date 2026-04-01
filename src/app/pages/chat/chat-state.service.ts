@@ -195,12 +195,6 @@ export class ChatStateService {
       this.activeConversationId.set(conversation.id);
     }
 
-    try {
-      await this.ensureRemoteConversation(conversation, this.truncateTitle(trimmed));
-    } catch {
-      return;
-    }
-
     const userMessage: Message = {
       id: this.createLocalId('message'),
       role: 'user',
@@ -265,12 +259,6 @@ export class ChatStateService {
     this.streamingMessages.set([]);
 
     const prompt = conversation.messages[conversation.messages.length - 1]?.content ?? '';
-    let sawFirstChunk = false;
-    console.info('[chat] stream start', {
-      chatId: conversation.id,
-      backendId: conversation.backendId,
-      promptPreview: prompt.slice(0, 80)
-    });
     this.currentStream = this.chatApi.streamAssistantResponse(
       {
         conversationId: conversation.backendId,
@@ -285,13 +273,6 @@ export class ChatStateService {
       },
       {
         onChunk: (chunk) => {
-          if (!sawFirstChunk) {
-            sawFirstChunk = true;
-            console.info('[chat] first stream chunk received', {
-              chatId: conversation.id,
-              chunkPreview: chunk.slice(0, 80)
-            });
-          }
           this.appendStreamingAssistantChunk(chunk);
           hooks.onChunk?.();
         },
@@ -300,11 +281,6 @@ export class ChatStateService {
           hooks.onStreamStateChanged?.();
         },
         onDone: (fullText) => {
-          console.info('[chat] stream done', {
-            chatId: conversation.id,
-            contentLength: fullText.length,
-            sawFirstChunk
-          });
           void this.finishStream(conversation!.id, prompt, fullText, hooks);
         },
         onError: (error) => {
@@ -356,21 +332,26 @@ export class ChatStateService {
     hooks.onAssistantMessageAdded?.();
 
     try {
-      await this.syncConversationUpdate(nextConversation);
+      await this.ensureRemoteConversation(nextConversation, nextConversation.title);
+      const persistedConversation =
+        this.conversations().find((conv) => conv.id === chatId) ?? nextConversation;
+      await this.syncConversationUpdate(persistedConversation);
       // Usage should only move after the backend accepts the updated conversation.
       this.appState.incrementCurrentUserUsage();
+      const syncedConversation = this.conversations().find((conv) => conv.id === chatId) ?? nextConversation;
       this.replaceConversation(chatId, {
-        ...nextConversation,
+        ...syncedConversation,
         needsReload: false
       });
     } catch {
+      const failedConversation = this.conversations().find((conv) => conv.id === chatId) ?? nextConversation;
       this.replaceConversation(chatId, {
-        ...nextConversation,
+        ...failedConversation,
         needsReload: true
       });
       this.showToast('Failed to save chat changes.', 'error');
-      if (nextConversation.backendId) {
-        await this.selectConversation(nextConversation.id);
+      if (failedConversation.backendId) {
+        await this.selectConversation(failedConversation.id);
       }
     }
   }
@@ -378,16 +359,9 @@ export class ChatStateService {
   private async handleStreamFailure(chatId: string, error?: Error): Promise<void> {
     const conversation = this.conversations().find((conv) => conv.id === chatId);
     if (!conversation) {
-      console.error('Chat stream failed before the conversation could be resolved.', error);
       this.showToast(this.getStreamFailureMessage(error), 'error');
       return;
     }
-
-    console.error('Chat stream failed. Persisting the current prompt state.', {
-      chatId,
-      backendId: conversation.backendId,
-      error
-    });
 
     try {
       if (conversation.backendId) {
@@ -543,12 +517,6 @@ export class ChatStateService {
       workflow_name: this.workflowName
     };
 
-    console.info('[chat] updateConversation PUT', {
-      chatId: conversation.id,
-      backendId: conversation.backendId,
-      messageCount: conversation.messages.length,
-      lastRole: conversation.messages[conversation.messages.length - 1]?.role
-    });
     await firstValueFrom(this.chatApi.updateConversation(payload));
   }
 

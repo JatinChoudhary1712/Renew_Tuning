@@ -1,6 +1,6 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { NgClass, NgFor, NgIf } from '@angular/common';
-import { ChevronDown, Copy, LucideAngularModule, Wrench } from 'lucide-angular';
+import { ChevronDown, Copy, Download, LucideAngularModule, Wrench } from 'lucide-angular';
 import { MarkdownRendererComponent } from '../../shared/markdown-renderer.component';
 import { Message, MessageGroup } from './chat.models';
 
@@ -22,6 +22,7 @@ import { Message, MessageGroup } from './chat.models';
           <ng-container *ngIf="group().kind === 'assistant'; else userBubble">
             <div
               *ngIf="hasVisibleAssistantSurface()"
+              [attr.data-assistant-surface-id]="hasAssistantResponse() ? primaryAssistantMessage().id : null"
               class="overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface-strong)] shadow-[0_14px_28px_rgba(15,23,42,0.05)]"
             >
             <div
@@ -117,6 +118,16 @@ import { Message, MessageGroup } from './chat.models';
               {{ copied() ? 'Copied' : 'Copy' }}
             </button>
             <button
+              *ngIf="group().kind === 'assistant' && hasAssistantResponse()"
+              type="button"
+              class="inline-flex items-center text-slate-500 transition-colors hover:text-[var(--primary)]"
+              (click)="downloadRequested.emit(primaryAssistantMessage())"
+              aria-label="Download response as PDF"
+              title="Download PDF"
+            >
+              <lucide-icon [img]="downloadIcon" [size]="12" />
+            </button>
+            <button
               *ngIf="group().kind === 'assistant' && toolMessages().length"
               type="button"
               class="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-[var(--primary)]"
@@ -147,10 +158,12 @@ export class ChatMessageComponent {
   readonly userInitial = input.required<string>();
   readonly streaming = input(false);
   readonly copyRequested = output<Message>();
+  readonly downloadRequested = output<Message>();
   readonly toolsRequested = output<Message[]>();
   readonly contentInteracted = output<void>();
 
   readonly copyIcon = Copy;
+  readonly downloadIcon = Download;
   readonly chevronDownIcon = ChevronDown;
   readonly wrenchIcon = Wrench;
 

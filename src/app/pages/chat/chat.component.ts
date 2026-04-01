@@ -12,6 +12,8 @@ import { NgIf } from '@angular/common';
 import { AppStateService } from '../../shared/app-state.service';
 import { Router } from '@angular/router';
 import { LucideAngularModule, Menu } from 'lucide-angular';
+import { MarkdownRendererService } from '../../shared/markdown-renderer.service';
+import { jsPDF } from 'jspdf';
 import { ChatSidebarComponent } from './chat-sidebar.component';
 import { ChatEmptyStateComponent } from './chat-empty-state.component';
 import { ChatThreadComponent } from './chat-thread.component';
@@ -20,7 +22,22 @@ import { ChatDeleteModalComponent } from './chat-delete-modal.component';
 import { ChatToasterComponent } from './chat-toaster.component';
 import { ChatToolsModalComponent } from './chat-tools-modal.component';
 import { ChatStateService } from './chat-state.service';
-import { Conversation, ConversationGroup, Message, SidebarConversationGroup } from './chat.models';
+import { Conversation, ConversationGroup, Message, MessageGroup, SidebarConversationGroup } from './chat.models';
+
+interface PdfLayoutContext {
+  pdf: jsPDF;
+  pageWidth: number;
+  pageHeight: number;
+  marginX: number;
+  marginY: number;
+  cursorY: number;
+}
+
+interface PdfInlineSegment {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+}
 
 @Component({
   standalone: true,
@@ -49,6 +66,9 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   private readonly router = inject(Router);
   private readonly zone = inject(NgZone);
   private readonly chatState = inject(ChatStateService);
+  private readonly markdownRenderer = inject(MarkdownRendererService);
+  private readonly pdfFontBase64 = new Map<string, string>();
+  private readonly pdfFontLoadPromises = new Map<string, Promise<string>>();
 
   // UI state signals.
   sidebarOpen = signal(false);
@@ -160,6 +180,10 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
   get isStreamingActiveConversation(): boolean {
     return this.streaming() && this.streamingConversationId() === this.activeConversationId();
+  }
+
+  get canDownloadChat(): boolean {
+    return !!this.activeConversation?.messages.length && !this.conversationLoading();
   }
 
   // Currently selected conversation (or null when starting fresh).
@@ -327,12 +351,659 @@ export class ChatComponent implements AfterViewChecked, OnInit {
         }
       }, 1800);
     } catch {
-      // Keep copy feedback local to the container for now.
-      this.toasts.update((list) => [
-        ...list,
-        { id: `${Date.now()}-copy-error`, kind: 'error', text: 'Failed to copy message.' }
-      ]);
+      this.pushToast('Failed to copy message.', 'error');
     }
+  }
+
+  async downloadMessagePdf(message: Message): Promise<void> {
+    try {
+      const renderedHtml = await this.markdownRenderer.render(message.content);
+      const pdf = new jsPDF({
+        unit: 'pt',
+        format: 'a4',
+        compress: true
+      });
+      await this.ensurePdfFonts(pdf);
+
+      const layout = {
+        pdf,
+        pageWidth: pdf.internal.pageSize.getWidth(),
+        pageHeight: pdf.internal.pageSize.getHeight(),
+        marginX: 48,
+        marginY: 52,
+        cursorY: 52
+      };
+
+      this.renderPdfDocument(renderedHtml, message.time, layout);
+      pdf.save(this.buildAssistantPdfFileName(message.time));
+      this.pushToast('PDF downloaded to your browser default Downloads folder.', 'success');
+    } catch (error) {
+      this.pushToast(this.getPdfFailureMessage(error), 'error');
+    }
+  }
+
+  async downloadConversationPdf(): Promise<void> {
+    const conversation = this.activeConversation;
+    if (!conversation || !conversation.messages.length) {
+      this.pushToast('No chat messages are available to download yet.', 'error');
+      return;
+    }
+
+    try {
+      const pdf = new jsPDF({
+        unit: 'pt',
+        format: 'a4',
+        compress: true
+      });
+      await this.ensurePdfFonts(pdf);
+
+      const layout: PdfLayoutContext = {
+        pdf,
+        pageWidth: pdf.internal.pageSize.getWidth(),
+        pageHeight: pdf.internal.pageSize.getHeight(),
+        marginX: 48,
+        marginY: 52,
+        cursorY: 52
+      };
+
+      await this.renderPdfConversation(conversation, layout);
+      pdf.save(this.buildConversationPdfFileName(conversation));
+      this.pushToast('Chat PDF downloaded to your browser default Downloads folder.', 'success');
+    } catch (error) {
+      this.pushToast(this.getPdfFailureMessage(error), 'error');
+    }
+  }
+
+  private pushToast(text: string, kind: 'success' | 'error' = 'success'): void {
+    const id = `toast:${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    this.toasts.update((list) => [...list, { id, kind, text }]);
+
+    window.setTimeout(() => {
+      this.toasts.update((list) => list.filter((toast) => toast.id !== id));
+    }, 2400);
+  }
+
+  private renderPdfDocument(
+    renderedHtml: string,
+    time: Date,
+    layout: {
+      pdf: jsPDF;
+      pageWidth: number;
+      pageHeight: number;
+      marginX: number;
+      marginY: number;
+      cursorY: number;
+    }
+  ): void {
+    const parser = new DOMParser();
+    const documentNode = parser.parseFromString(`<div class="markdown-body">${renderedHtml}</div>`, 'text/html');
+    const root = documentNode.body.firstElementChild;
+    if (!root) {
+      return;
+    }
+
+    this.renderPdfHeader(time, layout);
+
+    Array.from(root.children).forEach((node) => {
+      this.renderPdfNode(node as HTMLElement, layout);
+    });
+  }
+
+  private async renderPdfConversation(conversation: Conversation, layout: PdfLayoutContext): Promise<void> {
+    this.renderPdfHeader(conversation.createdAt, layout, 'Chat Export', conversation.title);
+
+    const groups = this.buildPdfMessageGroups(conversation.messages);
+    for (const [index, group] of groups.entries()) {
+      if (index > 0) {
+        this.renderPdfConversationDivider(layout);
+      }
+      await this.renderPdfConversationGroup(group, layout);
+    }
+  }
+
+  private renderPdfHeader(
+    time: Date,
+    layout: {
+      pdf: jsPDF;
+      pageWidth: number;
+      pageHeight: number;
+      marginX: number;
+      marginY: number;
+      cursorY: number;
+    },
+    title = 'Assistant Response',
+    subtitle?: string
+  ): void {
+    const { pdf, marginX } = layout;
+    pdf.setFont('ArialUnicode', 'bold');
+    pdf.setFontSize(17);
+    pdf.text(title, marginX, layout.cursorY);
+    layout.cursorY += 18;
+
+    if (subtitle?.trim()) {
+      pdf.setFont('ArialUnicode', 'normal');
+      pdf.setFontSize(11);
+      pdf.setTextColor(35, 49, 41);
+      pdf.text(subtitle.trim(), marginX, layout.cursorY);
+      layout.cursorY += 16;
+    }
+
+    pdf.setFont('ArialUnicode', 'normal');
+    pdf.setFontSize(10);
+    pdf.setTextColor(100, 116, 104);
+    pdf.text(`Generated ${this.formatMessageTime(time)}`, marginX, layout.cursorY);
+    layout.cursorY += 26;
+    pdf.setTextColor(35, 49, 41);
+  }
+
+  private async renderPdfConversationGroup(group: MessageGroup, layout: PdfLayoutContext): Promise<void> {
+    const timestamp = group.messages[group.messages.length - 1]?.time;
+
+    this.ensurePdfSpace(layout, 40);
+    layout.pdf.setFont('ArialUnicode', 'bold');
+    layout.pdf.setFontSize(13);
+    layout.pdf.setTextColor(35, 49, 41);
+    layout.pdf.text(group.kind === 'user' ? 'You' : 'Assistant', layout.marginX, layout.cursorY);
+
+    if (timestamp) {
+      layout.pdf.setFont('ArialUnicode', 'normal');
+      layout.pdf.setFontSize(9);
+      layout.pdf.setTextColor(100, 116, 104);
+      layout.pdf.text(this.formatMessageTime(timestamp), layout.marginX, layout.cursorY + 14);
+    }
+
+    layout.cursorY += 30;
+    layout.pdf.setTextColor(35, 49, 41);
+
+    if (group.kind === 'user') {
+      this.renderPdfRichText([{ text: group.messages[0]?.content ?? '' }], layout, {
+        fontSize: 13,
+        lineHeight: 20,
+        spacingAfter: 8
+      });
+      return;
+    }
+
+    const assistantContent = group.messages
+      .filter((message) => message.role === 'assistant')
+      .map((message) => message.content)
+      .join('');
+
+    if (!assistantContent.trim()) {
+      return;
+    }
+
+    const renderedHtml = await this.markdownRenderer.render(assistantContent);
+    const parser = new DOMParser();
+    const documentNode = parser.parseFromString(`<div class="markdown-body">${renderedHtml}</div>`, 'text/html');
+    const root = documentNode.body.firstElementChild;
+    if (!root) {
+      return;
+    }
+
+    Array.from(root.children).forEach((node) => {
+      this.renderPdfNode(node as HTMLElement, layout);
+    });
+  }
+
+  private renderPdfConversationDivider(layout: PdfLayoutContext): void {
+    this.ensurePdfSpace(layout, 18);
+    layout.cursorY += 4;
+    layout.pdf.setDrawColor(228, 236, 231);
+    layout.pdf.setLineWidth(0.75);
+    layout.pdf.line(layout.marginX, layout.cursorY, layout.pageWidth - layout.marginX, layout.cursorY);
+    layout.cursorY += 14;
+    layout.pdf.setLineWidth(1);
+  }
+
+  private renderPdfNode(node: HTMLElement, layout: PdfLayoutContext): void {
+    const tag = node.tagName.toLowerCase();
+
+    if (tag === 'table') {
+      this.renderPdfTable(node as HTMLTableElement, layout);
+      layout.cursorY += 18;
+      return;
+    }
+
+    if (tag === 'pre') {
+      this.renderPdfCodeBlock(node, layout);
+      layout.cursorY += 14;
+      return;
+    }
+
+    if (tag === 'blockquote') {
+      this.renderPdfBlockquote(node, layout);
+      layout.cursorY += 12;
+      return;
+    }
+
+    if (tag === 'ul' || tag === 'ol') {
+      this.renderPdfList(node, layout, tag === 'ol');
+      layout.cursorY += 10;
+      return;
+    }
+
+    if (tag === 'hr') {
+      this.ensurePdfSpace(layout, 14);
+      layout.pdf.setDrawColor(216, 231, 220);
+      layout.pdf.line(layout.marginX, layout.cursorY, layout.pageWidth - layout.marginX, layout.cursorY);
+      layout.cursorY += 14;
+      return;
+    }
+
+    const segments = this.extractInlineSegments(node);
+    if (!segments.some((segment) => segment.text.trim())) {
+      return;
+    }
+
+    const headingLevel = /^h[1-6]$/.test(tag) ? Number(tag[1]) : null;
+    const headingStyles = {
+      1: { fontSize: 24, lineHeight: 31, spacingAfter: 14 },
+      2: { fontSize: 20, lineHeight: 27, spacingAfter: 12 },
+      3: { fontSize: 17, lineHeight: 24, spacingAfter: 10 },
+      4: { fontSize: 15, lineHeight: 21, spacingAfter: 8 },
+      5: { fontSize: 14, lineHeight: 20, spacingAfter: 8 },
+      6: { fontSize: 13, lineHeight: 19, spacingAfter: 8 }
+    } as const;
+    const selectedHeadingStyle = headingLevel ? headingStyles[headingLevel as keyof typeof headingStyles] : null;
+
+    this.renderPdfRichText(segments, layout, {
+      fontSize: selectedHeadingStyle?.fontSize ?? 13,
+      lineHeight: selectedHeadingStyle?.lineHeight ?? 20,
+      spacingAfter: selectedHeadingStyle?.spacingAfter ?? 10,
+      forceBold: !!headingLevel
+    });
+  }
+
+  private renderPdfRichText(
+    segments: PdfInlineSegment[],
+    layout: PdfLayoutContext,
+    options: {
+      fontSize: number;
+      lineHeight: number;
+      indent?: number;
+      spacingAfter?: number;
+      forceBold?: boolean;
+    }
+  ): void {
+    const { pdf, marginX, pageWidth } = layout;
+    const indent = options.indent ?? 0;
+    const maxWidth = pageWidth - marginX * 2 - indent;
+    const lines = this.wrapInlineSegments(pdf, segments, maxWidth, options.fontSize, !!options.forceBold);
+    pdf.setTextColor(35, 49, 41);
+    pdf.setFontSize(options.fontSize);
+
+    for (const line of lines) {
+      this.ensurePdfSpace(layout, options.lineHeight);
+      let cursorX = marginX + indent;
+      for (const segment of line) {
+        const style = this.resolvePdfTextStyle(segment, !!options.forceBold);
+        pdf.setFont('ArialUnicode', style);
+        pdf.text(segment.text, cursorX, layout.cursorY);
+        cursorX += this.measurePdfText(pdf, segment.text, options.fontSize, style);
+      }
+      layout.cursorY += options.lineHeight;
+    }
+
+    layout.cursorY += options.spacingAfter ?? 0;
+  }
+
+  private renderPdfList(node: HTMLElement, layout: PdfLayoutContext, ordered: boolean): void {
+    Array.from(node.children).forEach((child, index) => {
+      const marker = ordered ? `${index + 1}. ` : '• ';
+      const markerSegments: PdfInlineSegment[] = [{ text: marker, bold: true }];
+      const contentSegments = this.extractInlineSegments(child as HTMLElement);
+      this.renderPdfRichText([...markerSegments, ...contentSegments], layout, {
+        fontSize: 13,
+        lineHeight: 20,
+        indent: 8,
+        spacingAfter: 3
+      });
+    });
+  }
+
+  private renderPdfBlockquote(node: HTMLElement, layout: PdfLayoutContext): void {
+    const segments = this.extractInlineSegments(node);
+    if (!segments.some((segment) => segment.text.trim())) {
+      return;
+    }
+
+    const startY = layout.cursorY;
+    this.renderPdfRichText(segments, layout, {
+      fontSize: 13,
+      lineHeight: 20,
+      indent: 18,
+      spacingAfter: 8
+    });
+    layout.pdf.setDrawColor(216, 231, 220);
+    layout.pdf.setLineWidth(2);
+    layout.pdf.line(layout.marginX + 6, startY - 10, layout.marginX + 6, layout.cursorY - 12);
+    layout.pdf.setLineWidth(1);
+  }
+
+  private renderPdfCodeBlock(node: HTMLElement, layout: PdfLayoutContext): void {
+    const text = this.extractNodeText(node).replace(/\t/g, '  ').trim();
+    const { pdf, marginX, pageWidth } = layout;
+    const fontSize = 10;
+    const lineHeight = 14;
+    const maxWidth = pageWidth - marginX * 2 - 24;
+    const lines = pdf.splitTextToSize(text, maxWidth);
+    const height = lines.length * lineHeight + 20;
+
+    this.ensurePdfSpace(layout, height + 8);
+    pdf.setFillColor(15, 23, 42);
+    pdf.roundedRect(marginX, layout.cursorY, pageWidth - marginX * 2, height, 12, 12, 'F');
+    pdf.setTextColor(226, 232, 240);
+    pdf.setFont('ArialUnicode', 'normal');
+    pdf.setFontSize(fontSize);
+
+    let textY = layout.cursorY + 16;
+    (lines as string[]).forEach((line: string) => {
+      pdf.text(line, marginX + 12, textY);
+      textY += lineHeight;
+    });
+
+    layout.cursorY += height + 8;
+    pdf.setTextColor(35, 49, 41);
+  }
+
+  private renderPdfTable(table: HTMLTableElement, layout: PdfLayoutContext): void {
+    const rows = Array.from(table.querySelectorAll('tr')).map((row) =>
+      Array.from(row.children).map((cell) => this.extractNodeText(cell as HTMLElement).trim())
+    );
+
+    if (!rows.length) {
+      return;
+    }
+
+    const { pdf, marginX, pageWidth } = layout;
+    const tableWidth = pageWidth - marginX * 2;
+    const fontSize = 12;
+    const lineHeight = 16;
+    const columnWidths = this.calculatePdfTableColumnWidths(pdf, rows, tableWidth, fontSize);
+
+    rows.forEach((row, rowIndex) => {
+      const cellLines = row.map((cell, cellIndex) =>
+        pdf.splitTextToSize(cell || ' ', Math.max(40, columnWidths[cellIndex] - 12))
+      );
+      const rowHeight = Math.max(...cellLines.map((lines) => lines.length), 1) * lineHeight + 12;
+
+      this.ensurePdfSpace(layout, rowHeight + 2);
+
+      let cellX = marginX;
+      row.forEach((_, cellIndex) => {
+        pdf.setDrawColor(216, 231, 220);
+        pdf.setFillColor(rowIndex === 0 ? 241 : 255, rowIndex === 0 ? 247 : 255, rowIndex === 0 ? 243 : 255);
+        pdf.rect(cellX, layout.cursorY, columnWidths[cellIndex], rowHeight, rowIndex === 0 ? 'FD' : 'D');
+        pdf.setFont('ArialUnicode', rowIndex === 0 ? 'bold' : 'normal');
+        pdf.setFontSize(fontSize);
+        pdf.setTextColor(35, 49, 41);
+
+        let textY = layout.cursorY + 14;
+        (cellLines[cellIndex] as string[]).forEach((line: string) => {
+          pdf.text(line, cellX + 6, textY);
+          textY += lineHeight;
+        });
+
+        cellX += columnWidths[cellIndex];
+      });
+
+      layout.cursorY += rowHeight;
+    });
+  }
+
+  private buildPdfMessageGroups(messages: Message[]): MessageGroup[] {
+    const groups: MessageGroup[] = [];
+
+    for (const message of messages) {
+      if (message.role === 'user') {
+        groups.push({ kind: 'user', messages: [message] });
+        continue;
+      }
+
+      const previous = groups[groups.length - 1];
+      if (previous?.kind === 'assistant') {
+        previous.messages.push(message);
+        continue;
+      }
+
+      groups.push({ kind: 'assistant', messages: [message] });
+    }
+
+    return groups;
+  }
+
+  private ensurePdfSpace(layout: PdfLayoutContext, requiredHeight: number): void {
+    if (layout.cursorY + requiredHeight <= layout.pageHeight - layout.marginY) {
+      return;
+    }
+
+    layout.pdf.addPage();
+    layout.cursorY = layout.marginY;
+  }
+
+  private extractNodeText(node: HTMLElement): string {
+    const clone = node.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('button').forEach((button) => button.remove());
+    const text =
+      clone.textContent?.replace(/\s+\n/g, '\n').replace(/\n\s+/g, '\n').replace(/\s{2,}/g, ' ') ?? '';
+    return this.normalizePdfText(text);
+  }
+
+  private extractInlineSegments(node: Node, inheritedStyle: { bold?: boolean; italic?: boolean } = {}): PdfInlineSegment[] {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = this.normalizePdfText((node.textContent ?? '').replace(/\s+/g, ' '));
+      return text ? [{ text, ...inheritedStyle }] : [];
+    }
+
+    if (!(node instanceof HTMLElement)) {
+      return [];
+    }
+
+    if (node.tagName.toLowerCase() === 'br') {
+      return [{ text: '\n', ...inheritedStyle }];
+    }
+
+    const nextStyle = {
+      bold: inheritedStyle.bold || ['strong', 'b'].includes(node.tagName.toLowerCase()),
+      italic: inheritedStyle.italic || ['em', 'i'].includes(node.tagName.toLowerCase())
+    };
+
+    return Array.from(node.childNodes).flatMap((child) => this.extractInlineSegments(child, nextStyle));
+  }
+
+  private wrapInlineSegments(
+    pdf: jsPDF,
+    segments: PdfInlineSegment[],
+    maxWidth: number,
+    fontSize: number,
+    forceBold: boolean
+  ): PdfInlineSegment[][] {
+    const tokens = segments.flatMap((segment) => this.segmentToWrappedTokens(segment));
+    const lines: PdfInlineSegment[][] = [];
+    let currentLine: PdfInlineSegment[] = [];
+    let currentWidth = 0;
+
+    for (const token of tokens) {
+      if (token.text === '\n') {
+        if (currentLine.length) {
+          lines.push(this.trimTrailingWhitespaceSegments(currentLine));
+          currentLine = [];
+          currentWidth = 0;
+        }
+        continue;
+      }
+
+      const text = currentLine.length ? token.text : token.text.replace(/^\s+/, '');
+      if (!text) {
+        continue;
+      }
+
+      const nextToken: PdfInlineSegment = { ...token, text };
+      const style = this.resolvePdfTextStyle(nextToken, forceBold);
+      const width = this.measurePdfText(pdf, nextToken.text, fontSize, style);
+
+      if (currentLine.length && currentWidth + width > maxWidth && nextToken.text.trim()) {
+        lines.push(this.trimTrailingWhitespaceSegments(currentLine));
+        currentLine = [];
+        currentWidth = 0;
+        nextToken.text = nextToken.text.replace(/^\s+/, '');
+      }
+
+      if (!nextToken.text) {
+        continue;
+      }
+
+      const adjustedStyle = this.resolvePdfTextStyle(nextToken, forceBold);
+      const adjustedWidth = this.measurePdfText(pdf, nextToken.text, fontSize, adjustedStyle);
+      currentLine.push(nextToken);
+      currentWidth += adjustedWidth;
+    }
+
+    if (currentLine.length) {
+      lines.push(this.trimTrailingWhitespaceSegments(currentLine));
+    }
+
+    return lines.length ? lines : [[{ text: '', bold: forceBold }]];
+  }
+
+  private segmentToWrappedTokens(segment: PdfInlineSegment): PdfInlineSegment[] {
+    return segment.text
+      .split(/(\n|\s+)/)
+      .filter((piece) => piece.length > 0)
+      .map((piece) => ({ ...segment, text: piece }));
+  }
+
+  private trimTrailingWhitespaceSegments(segments: PdfInlineSegment[]): PdfInlineSegment[] {
+    const trimmed = [...segments];
+    while (trimmed.length && !trimmed[trimmed.length - 1].text.trim()) {
+      trimmed.pop();
+    }
+    return trimmed;
+  }
+
+  private resolvePdfTextStyle(
+    segment: PdfInlineSegment,
+    forceBold: boolean
+  ): 'normal' | 'bold' | 'italic' | 'bolditalic' {
+    const bold = forceBold || !!segment.bold;
+    const italic = !!segment.italic;
+
+    if (bold && italic) {
+      return 'bolditalic';
+    }
+    if (bold) {
+      return 'bold';
+    }
+    if (italic) {
+      return 'italic';
+    }
+    return 'normal';
+  }
+
+  private measurePdfText(
+    pdf: jsPDF,
+    text: string,
+    fontSize: number,
+    style: 'normal' | 'bold' | 'italic' | 'bolditalic'
+  ): number {
+    pdf.setFont('ArialUnicode', style);
+    pdf.setFontSize(fontSize);
+    return pdf.getTextWidth(text);
+  }
+
+  private calculatePdfTableColumnWidths(
+    pdf: jsPDF,
+    rows: string[][],
+    tableWidth: number,
+    fontSize: number
+  ): number[] {
+    const colCount = Math.max(...rows.map((row) => row.length));
+    const minWidth = 78;
+    const maxWidth = tableWidth * 0.42;
+    const rawWidths = Array.from({ length: colCount }, (_, index) => {
+      const widestCell = Math.max(
+        ...rows.map((row, rowIndex) => {
+          const cell = row[index] ?? '';
+          const style = rowIndex === 0 ? 'bold' : 'normal';
+          return this.measurePdfText(pdf, cell || ' ', fontSize, style) + 18;
+        })
+      );
+      return Math.max(minWidth, Math.min(maxWidth, widestCell));
+    });
+
+    const totalWidth = rawWidths.reduce((sum, width) => sum + width, 0);
+    if (totalWidth <= tableWidth) {
+      const spare = (tableWidth - totalWidth) / colCount;
+      return rawWidths.map((width) => width + spare);
+    }
+
+    const scale = tableWidth / totalWidth;
+    return rawWidths.map((width) => Math.max(minWidth, width * scale));
+  }
+
+  private normalizePdfText(value: string): string {
+    return value
+      .replace(/\u00A0|\u2007|\u202F/g, ' ')
+      .replace(/\u2013|\u2014/g, '-')
+      .replace(/\u2018|\u2019/g, "'")
+      .replace(/\u201C|\u201D/g, '"')
+      .replace(/\u2026/g, '...')
+      .replace(/\s{2,}/g, ' ');
+  }
+
+  private async ensurePdfFonts(pdf: jsPDF): Promise<void> {
+    const [normalBase64, boldBase64, italicBase64, boldItalicBase64] = await Promise.all([
+      this.loadPdfFontBase64('georgia.ttf'),
+      this.loadPdfFontBase64('georgia-bold.ttf'),
+      this.loadPdfFontBase64('georgia-italic.ttf'),
+      this.loadPdfFontBase64('georgia-bold-italic.ttf')
+    ]);
+
+    pdf.addFileToVFS('Georgia.ttf', normalBase64);
+    pdf.addFont('Georgia.ttf', 'ArialUnicode', 'normal', 'Identity-H');
+    pdf.addFileToVFS('Georgia-Bold.ttf', boldBase64);
+    pdf.addFont('Georgia-Bold.ttf', 'ArialUnicode', 'bold', 'Identity-H');
+    pdf.addFileToVFS('Georgia-Italic.ttf', italicBase64);
+    pdf.addFont('Georgia-Italic.ttf', 'ArialUnicode', 'italic', 'Identity-H');
+    pdf.addFileToVFS('Georgia-BoldItalic.ttf', boldItalicBase64);
+    pdf.addFont('Georgia-BoldItalic.ttf', 'ArialUnicode', 'bolditalic', 'Identity-H');
+    pdf.setFont('ArialUnicode', 'normal');
+  }
+
+  private loadPdfFontBase64(fileName: string): Promise<string> {
+    const cached = this.pdfFontBase64.get(fileName);
+    if (cached) {
+      return Promise.resolve(cached);
+    }
+
+    const inFlight = this.pdfFontLoadPromises.get(fileName);
+    if (inFlight) {
+      return inFlight;
+    }
+
+    const request = fetch(`/fonts/${fileName}`)
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`Failed to load export font: ${fileName}.`);
+        }
+
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        let binary = '';
+        const chunkSize = 0x8000;
+        for (let index = 0; index < bytes.length; index += chunkSize) {
+          binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+        }
+        const base64 = btoa(binary);
+        this.pdfFontBase64.set(fileName, base64);
+        return base64;
+      })
+      .finally(() => {
+        this.pdfFontLoadPromises.delete(fileName);
+      });
+
+    this.pdfFontLoadPromises.set(fileName, request);
+    return request;
   }
 
   // Auto-grow textarea up to a max height while typing.
@@ -358,6 +1029,31 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     this.stickToBottom = true;
     this.showScrollToBottom.set(false);
     this.resetComposerHeight();
+  }
+
+  private getPdfFailureMessage(error: unknown): string {
+    const detail =
+      error instanceof Error && error.message.trim()
+        ? error.message.trim()
+        : 'Failed to download PDF.';
+
+    return `Failed to download PDF. ${detail}`;
+  }
+
+  private buildAssistantPdfFileName(time: Date): string {
+    const stamp = new Date(time).toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    return `renew-assistant-response-${stamp}.pdf`;
+  }
+
+  private buildConversationPdfFileName(conversation: Conversation): string {
+    const stamp = new Date(conversation.createdAt).toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    const slug = conversation.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48) || 'chat';
+
+    return `renew-chat-${slug}-${stamp}.pdf`;
   }
 
   // Selects a conversation from sidebar and closes mobile sidebar.
