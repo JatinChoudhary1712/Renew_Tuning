@@ -45,11 +45,11 @@ import {
 
             <div
               *ngIf="profileOpen()"
-              class="absolute right-0 top-12 z-50 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg"
+              class="absolute right-0 top-12 z-50 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg"
             >
-              <div class="border-b border-slate-100 px-3 py-2">
-                <div class="text-sm font-semibold text-slate-800">{{ currentUser?.name || 'Guest user' }}</div>
-                <div class="text-xs text-slate-500">{{ currentUser?.email || 'Not signed in' }}</div>
+              <div class="min-w-0 border-b border-slate-100 px-3 py-2">
+                <div class="truncate text-sm font-semibold text-slate-800" [title]="currentUser?.name || 'Guest user'">{{ currentUser?.name || 'Guest user' }}</div>
+                <div class="truncate text-xs text-slate-500" [title]="currentUser?.email || 'Not signed in'">{{ currentUser?.email || 'Not signed in' }}</div>
               </div>
               <button
                 type="button"
@@ -75,7 +75,7 @@ import {
               class="inline-flex items-center rounded-full border border-[var(--primary-soft-border)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--primary)] transition hover:bg-[var(--muted)]"
               (click)="goToChat()"
             >
-              Chat now
+              Sign in
             </button>
           </ng-template>
         </div>

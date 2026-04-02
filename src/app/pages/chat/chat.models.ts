@@ -1,6 +1,6 @@
 export interface Message {
   id: string;
-  role: 'user' | 'assistant' | 'step_update' | 'tool';
+  role: 'user' | 'assistant' | 'step_update' | 'tool' | 'chart';
   content: string;
   time: Date;
   name?: string;
@@ -8,6 +8,7 @@ export interface Message {
   description?: string;
   goal?: string;
   status?: 'started' | 'completed' | 'failed';
+  vegaLite?: Record<string, unknown>;
 }
 
 export interface MessageGroup {

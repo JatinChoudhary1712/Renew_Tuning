@@ -1,13 +1,14 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { LucideAngularModule, Eye, EyeOff } from 'lucide-angular';
 import { AuthApiService } from '../shared/api/auth-api.service';
 
 @Component({
   standalone: true,
   selector: 'app-register',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, LucideAngularModule],
   template: `
     <div class="flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 to-emerald-50 p-4">
       <div class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-lg">
@@ -16,7 +17,7 @@ import { AuthApiService } from '../shared/api/auth-api.service';
             <img src="https://dg4e57nn4fnta.cloudfront.net/logos/ReNew.svg" alt="ReNew Global" class="h-10 w-full object-contain" />
           </div>
           <h2 class="text-2xl font-bold">Create account</h2>
-          <p class="mt-1 text-sm text-slate-500">Enter your name and work email to get started.</p>
+          <p class="mt-1 text-sm text-slate-500">Enter your name, email, and password to get started.</p>
         </div>
 
         <form [formGroup]="form" (ngSubmit)="register()" class="space-y-4">
@@ -39,6 +40,26 @@ import { AuthApiService } from '../shared/api/auth-api.service';
             />
             <p class="mt-1 text-xs text-red-600" *ngIf="email?.touched && email?.errors?.['required']">Email is required</p>
             <p class="mt-1 text-xs text-red-600" *ngIf="email?.touched && email?.errors?.['email']">Enter a valid email</p>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700">Password</label>
+            <div class="relative">
+              <input
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 pr-11 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                [type]="showPassword() ? 'text' : 'password'"
+                formControlName="password"
+              />
+              <button
+                type="button"
+                class="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center text-slate-400 hover:text-slate-600"
+                (click)="togglePassword()"
+                aria-label="Toggle password visibility"
+              >
+                <lucide-icon [img]="showPassword() ? eyeOffIcon : eyeIcon" [size]="16" />
+              </button>
+            </div>
+            <p class="mt-1 text-xs text-red-600" *ngIf="password?.touched && password?.errors?.['required']">Password is required</p>
           </div>
 
           <div *ngIf="errorMessage()" class="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -69,15 +90,20 @@ import { AuthApiService } from '../shared/api/auth-api.service';
 export class RegisterComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authApi = inject(AuthApiService);
+  private readonly router = inject(Router);
 
   readonly form = this.fb.group({
     fullName: ['', Validators.required],
-    email: ['', [Validators.required, Validators.email]]
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', Validators.required]
   });
 
   readonly loading = signal(false);
   readonly errorMessage = signal('');
   readonly successMessage = signal('');
+  readonly showPassword = signal(false);
+  readonly eyeIcon = Eye;
+  readonly eyeOffIcon = EyeOff;
 
   get fullName() {
     return this.form.get('fullName');
@@ -85,6 +111,14 @@ export class RegisterComponent {
 
   get email() {
     return this.form.get('email');
+  }
+
+  get password() {
+    return this.form.get('password');
+  }
+
+  togglePassword(): void {
+    this.showPassword.update((value) => !value);
   }
 
   register(): void {
@@ -99,12 +133,13 @@ export class RegisterComponent {
 
     this.authApi.register({
       fullName: this.form.value.fullName!.trim(),
-      email: this.form.value.email!.trim().toLowerCase()
+      email: this.form.value.email!.trim().toLowerCase(),
+      password: this.form.value.password!
     }).subscribe({
-      next: (response) => {
+      next: () => {
         this.loading.set(false);
-        this.successMessage.set(response.message || 'Registration request submitted. Check your email.');
         this.form.reset();
+        void this.router.navigate(['/under-review']);
       },
       error: (error) => {
         this.loading.set(false);

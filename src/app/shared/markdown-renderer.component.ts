@@ -37,6 +37,9 @@ export class MarkdownRendererComponent implements OnChanges, AfterViewInit {
 
   private readonly markdown = inject(MarkdownRendererService);
   private renderRequestId = 0;
+  private pendingHtml: string | null = null;
+  private tableInteractionUntil = 0;
+  private tableInteractionTimer: ReturnType<typeof window.setTimeout> | null = null;
   readonly renderedHtml = signal('');
 
   ngOnChanges(): void {
@@ -49,15 +52,13 @@ export class MarkdownRendererComponent implements OnChanges, AfterViewInit {
 
   private async renderContent(): Promise<void> {
     const requestId = ++this.renderRequestId;
-    const html = await this.markdown.render(this.content);
+    const previousTableScroll = this.captureTableScrollState();
+    const html = this.wrapScrollableTables(await this.markdown.render(this.content));
     if (requestId !== this.renderRequestId) {
       return;
     }
 
-    this.renderedHtml.set(html);
-    queueMicrotask(() => {
-      this.enhanceCodeBlocks();
-    });
+    this.commitRenderedHtml(html, previousTableScroll);
   }
 
   private enhanceCodeBlocks(): void {
@@ -116,8 +117,104 @@ export class MarkdownRendererComponent implements OnChanges, AfterViewInit {
 
   onTableInteraction(event: Event): void {
     const target = event.target as HTMLElement | null;
-    if (target?.closest('table')) {
+    if (target?.closest('[data-markdown-table-scroll]')) {
+      this.extendTableInteractionWindow();
       this.tableInteracted.emit();
     }
+  }
+
+  private extendTableInteractionWindow(): void {
+    this.tableInteractionUntil = Date.now() + 320;
+    if (this.tableInteractionTimer) {
+      window.clearTimeout(this.tableInteractionTimer);
+    }
+
+    this.tableInteractionTimer = window.setTimeout(() => {
+      this.tableInteractionTimer = null;
+      if (this.pendingHtml !== null) {
+        const previousTableScroll = this.captureTableScrollState();
+        const pending = this.pendingHtml;
+        this.pendingHtml = null;
+        this.commitRenderedHtml(pending, previousTableScroll);
+      }
+    }, 340);
+  }
+
+  private commitRenderedHtml(
+    html: string,
+    previousTableScroll: Array<{ key: string; left: number; top: number }>
+  ): void {
+    if (Date.now() < this.tableInteractionUntil) {
+      this.pendingHtml = html;
+      return;
+    }
+
+    this.pendingHtml = null;
+    this.renderedHtml.set(html);
+    queueMicrotask(() => {
+      this.restoreTableScrollState(previousTableScroll);
+      this.enhanceCodeBlocks();
+    });
+  }
+
+  private captureTableScrollState(): Array<{ key: string; left: number; top: number }> {
+    const host = this.contentHost?.nativeElement;
+    if (!host) {
+      return [];
+    }
+
+    return Array.from(host.querySelectorAll<HTMLElement>('[data-markdown-table-scroll]')).map((wrapper) => ({
+      key: wrapper.dataset['tableKey'] ?? '',
+      left: wrapper.scrollLeft,
+      top: wrapper.scrollTop
+    }));
+  }
+
+  private restoreTableScrollState(state: Array<{ key: string; left: number; top: number }>): void {
+    const host = this.contentHost?.nativeElement;
+    if (!host || !state.length) {
+      return;
+    }
+
+    const wrappers = Array.from(host.querySelectorAll<HTMLElement>('[data-markdown-table-scroll]'));
+    wrappers.forEach((wrapper, index) => {
+      const key = wrapper.dataset['tableKey'] ?? '';
+      const exact = state.find((item) => item.key === key);
+      const fallback = state[index];
+      const next = exact ?? fallback;
+      if (!next) {
+        return;
+      }
+
+      wrapper.scrollLeft = next.left;
+      wrapper.scrollTop = next.top;
+    });
+  }
+
+  private wrapScrollableTables(html: string): string {
+    if (!html.includes('<table')) {
+      return html;
+    }
+
+    const documentNode = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html');
+    const root = documentNode.body.firstElementChild;
+    if (!root) {
+      return html;
+    }
+
+    Array.from(root.querySelectorAll('table')).forEach((table, index) => {
+      if (table.parentElement?.matches('[data-markdown-table-scroll]')) {
+        return;
+      }
+
+      const wrapper = documentNode.createElement('div');
+      wrapper.className = 'markdown-table-scroll';
+      wrapper.setAttribute('data-markdown-table-scroll', 'true');
+      wrapper.setAttribute('data-table-key', `${index}:${(table.textContent ?? '').slice(0, 64)}`);
+      table.parentNode?.insertBefore(wrapper, table);
+      wrapper.appendChild(table);
+    });
+
+    return root.innerHTML;
   }
 }

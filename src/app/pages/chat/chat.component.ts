@@ -14,6 +14,8 @@ import { Router } from '@angular/router';
 import { LucideAngularModule, Menu } from 'lucide-angular';
 import { MarkdownRendererService } from '../../shared/markdown-renderer.service';
 import { jsPDF } from 'jspdf';
+import { compile } from 'vega-lite';
+import * as vega from 'vega';
 import { ChatSidebarComponent } from './chat-sidebar.component';
 import { ChatEmptyStateComponent } from './chat-empty-state.component';
 import { ChatThreadComponent } from './chat-thread.component';
@@ -355,9 +357,8 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     }
   }
 
-  async downloadMessagePdf(message: Message): Promise<void> {
+  async downloadMessagePdf(group: MessageGroup): Promise<void> {
     try {
-      const renderedHtml = await this.markdownRenderer.render(message.content);
       const pdf = new jsPDF({
         unit: 'pt',
         format: 'a4',
@@ -374,8 +375,9 @@ export class ChatComponent implements AfterViewChecked, OnInit {
         cursorY: 52
       };
 
-      this.renderPdfDocument(renderedHtml, message.time, layout);
-      pdf.save(this.buildAssistantPdfFileName(message.time));
+      await this.renderPdfAssistantGroup(group, layout);
+      const lastTime = group.messages[group.messages.length - 1]?.time ?? new Date();
+      pdf.save(this.buildAssistantPdfFileName(lastTime));
       this.pushToast('PDF downloaded to your browser default Downloads folder.', 'success');
     } catch (error) {
       this.pushToast(this.getPdfFailureMessage(error), 'error');
@@ -423,26 +425,31 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     }, 2400);
   }
 
-  private renderPdfDocument(
-    renderedHtml: string,
-    time: Date,
-    layout: {
-      pdf: jsPDF;
-      pageWidth: number;
-      pageHeight: number;
-      marginX: number;
-      marginY: number;
-      cursorY: number;
+  private async renderPdfAssistantGroup(group: MessageGroup, layout: PdfLayoutContext): Promise<void> {
+    const lastTime = group.messages[group.messages.length - 1]?.time ?? new Date();
+    this.renderPdfHeader(lastTime, layout);
+
+    const charts = group.messages.filter((message) => message.role === 'chart' && message.vegaLite);
+    for (const chart of charts) {
+      await this.renderPdfChart(chart.vegaLite!, layout);
+      layout.cursorY += 16;
     }
-  ): void {
+
+    const assistantContent = group.messages
+      .filter((message) => message.role === 'assistant')
+      .map((message) => message.content)
+      .join('');
+    if (!assistantContent.trim()) {
+      return;
+    }
+
+    const renderedHtml = await this.markdownRenderer.render(assistantContent);
     const parser = new DOMParser();
     const documentNode = parser.parseFromString(`<div class="markdown-body">${renderedHtml}</div>`, 'text/html');
     const root = documentNode.body.firstElementChild;
     if (!root) {
       return;
     }
-
-    this.renderPdfHeader(time, layout);
 
     Array.from(root.children).forEach((node) => {
       this.renderPdfNode(node as HTMLElement, layout);
@@ -522,6 +529,12 @@ export class ChatComponent implements AfterViewChecked, OnInit {
         spacingAfter: 8
       });
       return;
+    }
+
+    const charts = group.messages.filter((message) => message.role === 'chart' && message.vegaLite);
+    for (const chart of charts) {
+      await this.renderPdfChart(chart.vegaLite!, layout);
+      layout.cursorY += 16;
     }
 
     const assistantContent = group.messages
@@ -752,6 +765,18 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     });
   }
 
+  private async renderPdfChart(spec: Record<string, unknown>, layout: PdfLayoutContext): Promise<void> {
+    const chartCanvas = await this.renderChartToCanvas(spec);
+    const usableWidth = layout.pageWidth - layout.marginX * 2;
+    const chartRatio = chartCanvas.height / chartCanvas.width || 0.66;
+    const chartHeight = usableWidth * chartRatio;
+
+    this.ensurePdfSpace(layout, chartHeight + 8);
+    const imageData = chartCanvas.toDataURL('image/png');
+    layout.pdf.addImage(imageData, 'PNG', layout.marginX, layout.cursorY, usableWidth, chartHeight, undefined, 'FAST');
+    layout.cursorY += chartHeight + 8;
+  }
+
   private buildPdfMessageGroups(messages: Message[]): MessageGroup[] {
     const groups: MessageGroup[] = [];
 
@@ -950,6 +975,15 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       .replace(/\u201C|\u201D/g, '"')
       .replace(/\u2026/g, '...')
       .replace(/\s{2,}/g, ' ');
+  }
+
+  private async renderChartToCanvas(spec: Record<string, unknown>): Promise<HTMLCanvasElement> {
+    const compiled = compile(spec as never).spec;
+    const view = new vega.View(vega.parse(compiled), {
+      renderer: 'canvas'
+    });
+
+    return view.toCanvas(2);
   }
 
   private async ensurePdfFonts(pdf: jsPDF): Promise<void> {

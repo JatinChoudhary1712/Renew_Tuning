@@ -6,7 +6,8 @@ import {
   AdminUsersExportResponse,
   AdminUsersListResponse,
   ApiUser,
-  DeleteAdminUserResponse
+  DeleteAdminUserResponse,
+  VerifyUserResponse
 } from './types';
 import { AppStateService } from '../app-state.service';
 
@@ -36,6 +37,16 @@ export class UsersApiService {
       {
         headers: this.authHeaders().set('Content-Type', 'application/json'),
         body: { userId }
+      }
+    );
+  }
+
+  verifyUser(userId: string): Observable<VerifyUserResponse> {
+    return this.http.post<VerifyUserResponse>(
+      `${this.baseUrl}${API_CONFIG.endpoints.auth.verifyUser}`,
+      { userId },
+      {
+        headers: this.authHeaders().set('Content-Type', 'application/json')
       }
     );
   }

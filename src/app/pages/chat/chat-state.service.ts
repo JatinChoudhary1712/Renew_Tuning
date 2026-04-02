@@ -452,6 +452,19 @@ export class ChatStateService {
         continue;
       }
 
+      if (message.role === 'chart') {
+        entries.push({
+          role: 'chart',
+          content: message.content,
+          files: [],
+          createdAt: message.time.toISOString(),
+          id: String(message.id),
+          workflow: this.workflowReference,
+          vega_lite: message.vegaLite
+        });
+        continue;
+      }
+
       if (message.role !== 'assistant') {
         continue;
       }
@@ -539,7 +552,7 @@ export class ChatStateService {
     const raw = message as {
       _id?: string;
       id?: string;
-      role?: 'user' | 'assistant' | 'step_update' | 'tool';
+      role?: 'user' | 'assistant' | 'step_update' | 'tool' | 'chart';
       content?: string;
       createdAt?: string;
       name?: string;
@@ -554,6 +567,7 @@ export class ChatStateService {
         content?: unknown;
         run_id?: string;
       }>;
+      vega_lite?: Record<string, unknown>;
     };
     const baseId = raw.id || raw._id || `${raw.role ?? 'assistant'}:${index}:${raw.createdAt ?? Date.now()}`;
     const baseMessage: Message = {
@@ -567,6 +581,13 @@ export class ChatStateService {
       goal: raw.goal,
       status: raw.status
     };
+
+    if (baseMessage.role === 'chart') {
+      return [{
+        ...baseMessage,
+        vegaLite: raw.vega_lite
+      }];
+    }
 
     if (baseMessage.role !== 'assistant') {
       return [baseMessage];
@@ -610,11 +631,12 @@ export class ChatStateService {
     return description || goal || '';
   }
 
-  private normalizeRole(role?: 'user' | 'assistant' | 'step_update' | 'tool'): Message['role'] {
+  private normalizeRole(role?: 'user' | 'assistant' | 'step_update' | 'tool' | 'chart'): Message['role'] {
     switch (role) {
       case 'user':
       case 'step_update':
       case 'tool':
+      case 'chart':
         return role;
       default:
         return 'assistant';
@@ -656,6 +678,9 @@ export class ChatStateService {
       case 'tool':
         this.pushStreamingTool(event);
         break;
+      case 'chart':
+        this.pushStreamingChart(event);
+        break;
       case 'step_update':
         this.upsertStreamingStepUpdate(event);
         break;
@@ -674,6 +699,19 @@ export class ChatStateService {
         time: new Date(),
         name: event.name,
         runId: event.run_id ?? event.runId
+      }
+    ]);
+  }
+
+  private pushStreamingChart(event: StreamEventPayload): void {
+    this.streamingMessages.update((messages) => [
+      ...messages,
+      {
+        id: this.createLocalId('message'),
+        role: 'chart',
+        content: this.normalizeMessageContent(event.content),
+        time: new Date(),
+        vegaLite: event.vega_lite
       }
     ]);
   }

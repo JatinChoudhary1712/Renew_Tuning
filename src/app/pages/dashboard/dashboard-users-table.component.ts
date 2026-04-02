@@ -1,11 +1,11 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { NgFor, NgIf, TitleCasePipe } from '@angular/common';
+import { NgClass, NgFor, NgIf, TitleCasePipe } from '@angular/common';
 import { DashboardUserRecord } from './dashboard.models';
 
 @Component({
   standalone: true,
   selector: 'app-dashboard-users-table',
-  imports: [NgFor, NgIf, TitleCasePipe],
+  imports: [NgClass, NgFor, NgIf, TitleCasePipe],
   host: {
     class: 'contents'
   },
@@ -33,16 +33,29 @@ import { DashboardUserRecord } from './dashboard.models';
             <div class="text-xs text-slate-400">
               Joined {{ formatJoinedDate(user) }}
             </div>
-            <button
-              class="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-red-50 hover:text-red-600"
-              (click)="remove.emit(user.id)"
-              type="button"
-            >
-              <svg viewBox="0 0 24 24" class="h-4 w-4 fill-none stroke-current stroke-[1.8]">
-                <path d="M9 4.75h6M5.75 7.75h12.5M9.5 10.75v6.5M14.5 10.75v6.5M7.75 7.75l.55 10.16A1.5 1.5 0 0 0 9.8 19.25h4.4a1.5 1.5 0 0 0 1.5-1.34l.55-10.16" />
-              </svg>
-              Remove
-            </button>
+            <div class="flex items-center gap-2">
+              <button
+                class="inline-flex items-center rounded-lg px-2.5 py-1.5 text-sm font-medium transition"
+                [ngClass]="user.isVerified
+                  ? 'cursor-not-allowed border border-emerald-200 bg-emerald-50 text-emerald-700 opacity-80'
+                  : 'bg-[var(--primary-soft)] text-[var(--primary)] hover:bg-[var(--primary-soft-border)]'"
+                (click)="verify.emit(user.id)"
+                type="button"
+                [disabled]="user.isVerified"
+              >
+                {{ user.isVerified ? 'Verified' : 'Verify' }}
+              </button>
+              <button
+                class="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-red-50 hover:text-red-600"
+                (click)="remove.emit(user.id)"
+                type="button"
+              >
+                <svg viewBox="0 0 24 24" class="h-4 w-4 fill-none stroke-current stroke-[1.8]">
+                  <path d="M9 4.75h6M5.75 7.75h12.5M9.5 10.75v6.5M14.5 10.75v6.5M7.75 7.75l.55 10.16A1.5 1.5 0 0 0 9.8 19.25h4.4a1.5 1.5 0 0 0 1.5-1.34l.55-10.16" />
+                </svg>
+                Remove
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -55,12 +68,13 @@ import { DashboardUserRecord } from './dashboard.models';
               <th class="px-5 py-3.5 font-semibold">Email</th>
               <th class="px-5 py-3.5 font-semibold">Role</th>
               <th class="px-5 py-3.5 font-semibold">Joined</th>
+              <th class="px-5 py-3.5 font-semibold">Verify</th>
               <th class="px-5 py-3.5 font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody>
             <tr *ngIf="!users.length">
-              <td colspan="5" class="px-5 py-16 text-center text-sm text-slate-400">
+              <td colspan="6" class="px-5 py-16 text-center text-sm text-slate-400">
                 No users match this search yet.
               </td>
             </tr>
@@ -91,6 +105,20 @@ import { DashboardUserRecord } from './dashboard.models';
               <td class="px-5 py-4 text-slate-600">{{ formatJoinedDate(user) }}</td>
 
               <td class="px-5 py-4">
+                <button
+                  class="inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-medium transition"
+                  [ngClass]="user.isVerified
+                    ? 'cursor-not-allowed border border-emerald-200 bg-emerald-50 text-emerald-700 opacity-80'
+                    : 'bg-[var(--primary-soft)] text-[var(--primary)] hover:bg-[var(--primary-soft-border)]'"
+                  (click)="verify.emit(user.id)"
+                  type="button"
+                  [disabled]="user.isVerified"
+                >
+                  {{ user.isVerified ? 'Verified' : 'Verify' }}
+                </button>
+              </td>
+
+              <td class="px-5 py-4">
                 <div class="flex items-center gap-2">
                   <button
                     class="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-red-50 hover:text-red-600"
@@ -115,6 +143,7 @@ export class DashboardUsersTableComponent {
   @Input({ required: true }) users: DashboardUserRecord[] = [];
   @Input({ required: true }) formatJoinedDate!: (user: DashboardUserRecord) => string;
 
+  @Output() readonly verify = new EventEmitter<string>();
   @Output() readonly remove = new EventEmitter<string>();
 
   trackUser = (_: number, user: DashboardUserRecord): string => user.id;

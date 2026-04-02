@@ -5,6 +5,8 @@ export interface ApiUser {
   fullName?: string;
   name?: string;
   role: 'Admin' | 'User' | 'admin' | 'user';
+  isVerified?: boolean;
+  verifiedAt?: string | null;
   isApproved?: boolean;
   monthlyLimit?: number;
   usedThisMonth?: number;
@@ -40,6 +42,12 @@ export type DeleteAdminUserResponse = ApiResponse<{
   userId: string;
 }>;
 
+export interface VerifyUserRequest {
+  userId: string;
+}
+
+export type VerifyUserResponse = ApiResponse<Record<string, unknown>>;
+
 export interface ApiConversation {
   _id: string;
   userId?: string;
@@ -71,7 +79,7 @@ export interface ApiConversationDetail {
 export interface ApiMessage {
   id: string;
   conversationId: string;
-  role: 'user' | 'assistant' | 'step_update' | 'tool';
+  role: 'user' | 'assistant' | 'step_update' | 'tool' | 'chart';
   content: string;
   createdAt: string;
   name?: string;
@@ -84,6 +92,7 @@ export interface ApiMessage {
     content: string;
     run_id?: string;
   }>;
+  vega_lite?: Record<string, unknown>;
 }
 
 export interface SignInRequest {
@@ -94,6 +103,7 @@ export interface SignInRequest {
 export interface RegisterRequest {
   email: string;
   fullName: string;
+  password: string;
 }
 
 export interface VerifyEmailRequest {
@@ -132,7 +142,7 @@ export interface WorkflowReference {
 }
 
 export interface ConversationChatEntry {
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'chart';
   content: string;
   files: unknown[];
   createdAt: string;
@@ -144,6 +154,7 @@ export interface ConversationChatEntry {
     content: string;
     run_id?: string;
   }>;
+  vega_lite?: Record<string, unknown>;
 }
 
 export interface UpdateConversationRequest {
@@ -193,7 +204,7 @@ export interface StreamMessageRequest {
   chat?: ConversationChatEntry[];
   workflow_name?: string;
   messages: Array<{
-    role: 'user' | 'assistant' | 'system' | 'step_update' | 'tool';
+    role: 'user' | 'assistant' | 'system' | 'step_update' | 'tool' | 'chart';
     content: string;
   }>;
 }
@@ -205,7 +216,7 @@ export interface StreamChunk {
 }
 
 export interface StreamEventPayload {
-  role?: 'user' | 'assistant' | 'system' | 'step_update' | 'tool';
+  role?: 'user' | 'assistant' | 'system' | 'step_update' | 'tool' | 'chart';
   content?: unknown;
   name?: string;
   run_id?: string;
@@ -215,6 +226,7 @@ export interface StreamEventPayload {
   description?: string;
   goal?: string;
   status?: 'started' | 'completed' | 'failed';
+  vega_lite?: Record<string, unknown>;
 }
 
 export interface StreamCallbacks {
