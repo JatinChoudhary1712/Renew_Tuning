@@ -1,13 +1,21 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { NgClass, NgFor, NgIf } from '@angular/common';
-import { ChevronDown, Copy, LucideAngularModule, Wrench } from 'lucide-angular';
+import { ChevronDown, Copy, Download, LucideAngularModule, Wrench } from 'lucide-angular';
 import { MarkdownRendererComponent } from '../../shared/markdown-renderer.component';
+import { ChatVegaChartComponent } from './chat-vega-chart.component';
 import { Message, MessageGroup } from './chat.models';
+
+interface AssistantSurfaceItem {
+  id: string;
+  kind: 'assistant' | 'chart';
+  content?: string;
+  vegaLite?: Record<string, unknown>;
+}
 
 @Component({
   standalone: true,
   selector: 'app-chat-message',
-  imports: [NgIf, NgFor, NgClass, LucideAngularModule, MarkdownRendererComponent],
+  imports: [NgIf, NgFor, NgClass, LucideAngularModule, MarkdownRendererComponent, ChatVegaChartComponent],
   template: `
     <div class="mb-4">
       <div class="flex min-w-0 items-start gap-2" [class.justify-end]="group().kind === 'user'">
@@ -22,6 +30,7 @@ import { Message, MessageGroup } from './chat.models';
           <ng-container *ngIf="group().kind === 'assistant'; else userBubble">
             <div
               *ngIf="hasVisibleAssistantSurface()"
+              [attr.data-assistant-surface-id]="hasAssistantResponse() ? primaryAssistantMessage().id : null"
               class="overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface-strong)] shadow-[0_14px_28px_rgba(15,23,42,0.05)]"
             >
             <div
@@ -77,15 +86,23 @@ import { Message, MessageGroup } from './chat.models';
             </div>
 
               <div
-                *ngIf="hasAssistantResponse()"
+                *ngIf="assistantSurfaceItems().length"
                 class="px-4 pt-6 pb-4"
                 [ngClass]="stepUpdates().length ? 'border-t border-[var(--border)]' : ''"
               >
-                <div class="text-sm leading-7 text-[var(--foreground)]">
-                  <app-markdown-renderer
-                    [content]="assistantContent()"
-                    (tableInteracted)="contentInteracted.emit()"
-                  />
+                <div class="space-y-4">
+                  <ng-container *ngFor="let item of assistantSurfaceItems(); trackBy: trackSurfaceItem">
+                    <app-chat-vega-chart
+                      *ngIf="item.kind === 'chart'"
+                      [spec]="item.vegaLite || null"
+                    />
+                    <div *ngIf="item.kind === 'assistant'" class="text-sm leading-7 text-[var(--foreground)]">
+                      <app-markdown-renderer
+                        [content]="item.content || ''"
+                        (tableInteracted)="contentInteracted.emit()"
+                      />
+                    </div>
+                  </ng-container>
                 </div>
                 <div *ngIf="streaming()" class="chat-thinking-dots mt-3">
                   <span class="chat-thinking-dot"></span>
@@ -115,6 +132,16 @@ import { Message, MessageGroup } from './chat.models';
             >
               <lucide-icon [img]="copyIcon" [size]="12" />
               {{ copied() ? 'Copied' : 'Copy' }}
+            </button>
+            <button
+              *ngIf="group().kind === 'assistant' && hasAssistantResponse()"
+              type="button"
+              class="inline-flex items-center text-slate-500 transition-colors hover:text-[var(--primary)]"
+              (click)="downloadRequested.emit(group())"
+              aria-label="Download response as PDF"
+              title="Download PDF"
+            >
+              <lucide-icon [img]="downloadIcon" [size]="12" />
             </button>
             <button
               *ngIf="group().kind === 'assistant' && toolMessages().length"
@@ -147,10 +174,12 @@ export class ChatMessageComponent {
   readonly userInitial = input.required<string>();
   readonly streaming = input(false);
   readonly copyRequested = output<Message>();
+  readonly downloadRequested = output<MessageGroup>();
   readonly toolsRequested = output<Message[]>();
   readonly contentInteracted = output<void>();
 
   readonly copyIcon = Copy;
+  readonly downloadIcon = Download;
   readonly chevronDownIcon = ChevronDown;
   readonly wrenchIcon = Wrench;
 
@@ -162,19 +191,52 @@ export class ChatMessageComponent {
     this.group().messages.filter((message) => message.role === 'step_update')
   );
 
-  readonly assistantContent = computed(() =>
-    this.group().messages
-      .filter((message) => message.role === 'assistant')
-      .map((message) => message.content)
-      .join('')
-  );
-
   readonly hasAssistantResponse = computed(() =>
     this.group().messages.some((message) => message.role === 'assistant')
   );
 
+  readonly assistantSurfaceItems = computed<AssistantSurfaceItem[]>(() => {
+    const items: AssistantSurfaceItem[] = [];
+    let assistantBuffer = '';
+    let assistantId = '';
+
+    const flushAssistantBuffer = (): void => {
+      if (!assistantBuffer) {
+        return;
+      }
+
+      items.push({
+        id: assistantId || `assistant:${items.length}`,
+        kind: 'assistant',
+        content: assistantBuffer
+      });
+      assistantBuffer = '';
+      assistantId = '';
+    };
+
+    for (const message of this.group().messages) {
+      if (message.role === 'assistant') {
+        assistantBuffer += message.content;
+        assistantId ||= message.id;
+        continue;
+      }
+
+      if (message.role === 'chart' && message.vegaLite) {
+        flushAssistantBuffer();
+        items.push({
+          id: message.id,
+          kind: 'chart',
+          vegaLite: message.vegaLite
+        });
+      }
+    }
+
+    flushAssistantBuffer();
+    return items;
+  });
+
   readonly hasVisibleAssistantSurface = computed(() =>
-    this.hasAssistantResponse() || this.stepUpdates().length > 0
+    this.assistantSurfaceItems().length > 0 || this.stepUpdates().length > 0
   );
 
   readonly insightLabel = computed(() => {
@@ -211,4 +273,7 @@ export class ChatMessageComponent {
   toggleInsight(): void {
     this.insightExpanded.update((value) => !value);
   }
+
+  trackMessage = (_index: number, message: Message): string => message.id;
+  trackSurfaceItem = (_index: number, item: AssistantSurfaceItem): string => item.id;
 }

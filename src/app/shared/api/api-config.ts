@@ -4,6 +4,7 @@ export type ChatTransportMode = 'mock' | 'http-stream';
 // later is just a matter of updating URLs and, when ready, switching transport.
 export const API_CONFIG = {
   baseUrl: 'https://p01--renew-backend--hycyh8czjzm8.code.run',
+  //'http://localhost:5555',
   transport: {
     chat: 'http-stream' as ChatTransportMode
   },
@@ -11,7 +12,8 @@ export const API_CONFIG = {
     auth: {
       signIn: '/api/v1/auth/login',
       me: '/api/v1/auth/me',
-      register: '/api/v1/auth/register',
+      register: '/api/v1/auth/sign-up',
+      verifyUser: '/api/v1/auth/verify-user',
       verifyEmail: '/api/v1/auth/verify-email',
       forgotPassword: '/api/v1/auth/forgot-password',
       resetPassword: '/api/v1/auth/reset-password',

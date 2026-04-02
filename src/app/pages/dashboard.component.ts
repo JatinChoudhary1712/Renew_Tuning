@@ -61,6 +61,10 @@ import { ApiUser } from '../shared/api/types';
                   {{ usersError() }}
                 </div>
 
+                <div *ngIf="usersNotice()" class="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                  {{ usersNotice() }}
+                </div>
+
                 <div *ngIf="usersLoading()" class="rounded-[24px] border border-[var(--border)] bg-[var(--surface-strong)] px-6 py-16 text-center text-sm text-slate-400 shadow-[0_10px_30px_rgba(15,23,42,0.04)]">
                   Loading users...
                 </div>
@@ -78,6 +82,7 @@ import { ApiUser } from '../shared/api/types';
                   [pageSize]="pageSize()"
                   (searchTermChange)="updateSearchTerm($event)"
                   (export)="exportUsers()"
+                  (verify)="verifyUser($event)"
                   (remove)="removeUser($event)"
                   (previousPage)="previousPage()"
                   (nextPage)="nextPage()"
@@ -113,6 +118,7 @@ export class DashboardComponent implements OnInit {
   readonly users = signal<DashboardUserRecord[]>([]);
   readonly usersLoading = signal(false);
   readonly usersError = signal('');
+  readonly usersNotice = signal('');
   readonly currentPage = signal(1);
   readonly pageSize = signal(10);
 
@@ -256,6 +262,7 @@ export class DashboardComponent implements OnInit {
   loadUsers(): void {
     this.usersLoading.set(true);
     this.usersError.set('');
+    this.usersNotice.set('');
 
     this.usersApi.listUsers().subscribe({
       next: (response) => {
@@ -273,6 +280,7 @@ export class DashboardComponent implements OnInit {
   }
 
   exportUsers(): void {
+    this.usersNotice.set('');
     this.usersApi.exportUsers().subscribe({
       next: (response) => {
         const header = ['Name', 'Email', 'Role', 'Joined'];
@@ -305,8 +313,28 @@ export class DashboardComponent implements OnInit {
     });
   }
 
+  verifyUser(id: string): void {
+    this.usersError.set('');
+    this.usersNotice.set('');
+
+    const user = this.users().find((entry) => entry.id === id);
+
+    this.usersApi.verifyUser(id).subscribe({
+      next: () => {
+        this.users.update((list) =>
+          list.map((user) => (user.id === id ? { ...user, isVerified: true } : user))
+        );
+        this.usersNotice.set(`Verified ${user?.email || 'the selected user'}.`);
+      },
+      error: () => {
+        this.usersError.set('Unable to verify this user right now.');
+      }
+    });
+  }
+
   removeUser(id: string): void {
     this.usersError.set('');
+    this.usersNotice.set('');
 
     this.usersApi.deleteUser(id).subscribe({
       next: () => {
@@ -325,6 +353,7 @@ export class DashboardComponent implements OnInit {
       name: user.fullName || user.name || user.email.split('@')[0] || 'User',
       email: user.email,
       role: (user.role || 'User').toLowerCase() === 'admin' ? 'admin' : 'user',
+      isVerified: !!user.isVerified,
       createdAt: user.createdAt || new Date().toISOString(),
       updatedAt: user.updatedAt || user.createdAt || new Date().toISOString(),
       // Backend list does not currently return approval metadata.

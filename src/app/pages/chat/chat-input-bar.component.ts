@@ -1,6 +1,6 @@
 import { Component, ElementRef, ViewChild, input, output } from '@angular/core';
 import { NgIf } from '@angular/common';
-import { LucideAngularModule, Paperclip, SendHorizontal, Square } from 'lucide-angular';
+import { Download, LucideAngularModule, SendHorizontal, Square } from 'lucide-angular';
 
 @Component({
   standalone: true,
@@ -34,10 +34,12 @@ import { LucideAngularModule, Paperclip, SendHorizontal, Square } from 'lucide-a
         <button
           type="button"
           class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-white/70 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:w-10"
-          aria-label="Attach file"
-          [disabled]="!canSend()"
+          aria-label="Download chat as PDF"
+          title="Download chat"
+          [disabled]="!canDownload()"
+          (click)="downloadClicked.emit()"
         >
-          <lucide-icon [img]="paperclipIcon" [size]="16" />
+          <lucide-icon [img]="downloadIcon" [size]="16" />
         </button>
 
         <textarea
@@ -80,6 +82,7 @@ export class ChatInputBarComponent {
   readonly showScrollToBottom = input.required<boolean>();
   readonly restrictionMessage = input.required<string>();
   readonly canSend = input.required<boolean>();
+  readonly canDownload = input.required<boolean>();
   readonly draftMessage = input.required<string>();
   readonly streaming = input.required<boolean>();
   readonly placeholder = input('Ask about energy investments, EBITDA, cashflows...');
@@ -90,8 +93,9 @@ export class ChatInputBarComponent {
   readonly keydownTriggered = output<KeyboardEvent>();
   readonly sendClicked = output<void>();
   readonly abortClicked = output<void>();
+  readonly downloadClicked = output<void>();
 
-  readonly paperclipIcon = Paperclip;
+  readonly downloadIcon = Download;
   readonly sendHorizontalIcon = SendHorizontal;
   readonly squareIcon = Square;
 

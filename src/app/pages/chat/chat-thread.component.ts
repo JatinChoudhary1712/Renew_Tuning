@@ -27,6 +27,7 @@ import { ChatMessageComponent } from './chat-message.component';
           [copied]="isGroupCopied(group)"
           [userInitial]="userInitial()"
           (copyRequested)="emitCopyForGroup(group)"
+          (downloadRequested)="emitDownloadForGroup(group)"
           (toolsRequested)="toolsRequested.emit($event)"
           (contentInteracted)="interactionStarted.emit()"
         />
@@ -39,15 +40,16 @@ import { ChatMessageComponent } from './chat-message.component';
           [userInitial]="userInitial()"
           [streaming]="true"
           (copyRequested)="copyRequested.emit($event)"
+          (downloadRequested)="downloadRequested.emit($event)"
           (toolsRequested)="toolsRequested.emit($event)"
           (contentInteracted)="interactionStarted.emit()"
         />
 
-        <div *ngIf="showStreamingPlaceholder()" class="mb-4 flex min-w-0 items-start gap-2">
+        <div  *ngIf="showStreamingPlaceholder()" class="mb-4 flex min-w-0 items-center gap-2">
           <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center">
             <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
           </div>
-          <div class="chat-thinking-dots pt-2">
+          <div class="chat-thinking-dots">
             <span class="chat-thinking-dot"></span>
             <span class="chat-thinking-dot"></span>
             <span class="chat-thinking-dot"></span>
@@ -69,6 +71,7 @@ export class ChatThreadComponent {
   readonly formatMessageTime = input.required<(time: Date) => string>();
 
   readonly copyRequested = output<Message>();
+  readonly downloadRequested = output<MessageGroup>();
   readonly toolsRequested = output<Message[]>();
   readonly scrollChanged = output<void>();
   readonly interactionStarted = output<void>();
@@ -90,6 +93,7 @@ export class ChatThreadComponent {
   readonly hasStreamingVisibleContent = computed(() =>
     this.streamingMessages().some((message) =>
       message.role === 'step_update' ||
+      message.role === 'chart' ||
       (message.role === 'assistant' && !!message.content.trim())
     )
   );
@@ -142,6 +146,13 @@ export class ChatThreadComponent {
     const assistant = this.getFinalAssistantMessage(group);
     if (assistant) {
       this.copyRequested.emit(assistant);
+    }
+  }
+
+  emitDownloadForGroup(group: MessageGroup): void {
+    const assistant = this.getFinalAssistantMessage(group);
+    if (assistant) {
+      this.downloadRequested.emit(group);
     }
   }
 

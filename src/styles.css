@@ -247,15 +247,20 @@
     min-width: max-content;
   }
 
+  .markdown-body .markdown-table-scroll {
+    border-radius: 0.9rem;
+    max-height: min(60vh, 30rem);
+    max-width: 100%;
+    overscroll-behavior: contain;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
   .markdown-body table {
     border-collapse: collapse;
-    display: block;
+    display: table;
     font-size: 0.9rem;
-    max-width: 100%;
-    overscroll-behavior-x: contain;
-    overflow-x: auto;
-    overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
+    max-width: none;
     white-space: nowrap;
     width: max-content;
   }
