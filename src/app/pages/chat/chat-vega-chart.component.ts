@@ -64,6 +64,8 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
   private lastInlineContainerWidth = 0;
   private lastInlineRenderedWidth: string | null = null;
   private resizeDebounceTimer: ReturnType<typeof window.setTimeout> | null = null;
+  private inlineFinalize?: () => void;
+  private fullscreenFinalize?: () => void;
   readonly error = signal(false);
   readonly expanded = signal(false);
   readonly expandIcon = Expand;
@@ -109,6 +111,9 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
       window.clearTimeout(this.resizeDebounceTimer);
       this.resizeDebounceTimer = null;
     }
+    this.cleanupEmbeddedChart(this.chartHost?.nativeElement);
+    this.cleanupEmbeddedChart(this.fullscreenChartHost?.nativeElement);
+    this.removeOrphanedTooltips();
   }
 
   private scheduleInlineRender(): void {
@@ -149,6 +154,7 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
     }
 
     try {
+      this.cleanupEmbeddedChart(host);
       const responsiveSpec = this.makeResponsiveSpec(spec, containerWidth, host === this.fullscreenChartHost?.nativeElement);
       const resolvedSpec = responsiveSpec as Record<string, unknown>;
       if (typeof resolvedSpec['width'] === 'number') {
@@ -170,10 +176,11 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
         }
       }
       host.innerHTML = '';
-      await embed(host, responsiveSpec, {
+      const result = await embed(host, responsiveSpec, {
         actions: false,
         renderer: 'svg'
       });
+      this.setFinalizeForHost(host, result.finalize);
       this.error.set(false);
     } catch {
       this.error.set(true);
@@ -204,6 +211,8 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
     const originalRightPadding = typeof originalPadding?.right === 'number' ? originalPadding.right : 0;
     const hasHeavyHorizontalPadding = originalLeftPadding + originalRightPadding > originalWidth * 0.28;
     const legendPressure = this.getLegendPressure(source);
+    const axisPressure = this.getAxisLabelPressure(source);
+    const quantitativeAxisPressure = this.getQuantitativeAxisPressure(source);
     const scale = originalWidth > 0 ? Math.min(1, hostWidth / originalWidth) : 1;
     const isTightMobile = !fullscreen && hostWidth > 0 && hostWidth < 480;
     const shouldUseScrollableStage =
@@ -271,7 +280,94 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
         top,
         bottom
       };
+
+      const adjustedPadding = next.padding as { left?: number; right?: number; top?: number; bottom?: number };
+      if (axisPressure.x.needsExtraSpace) {
+        adjustedPadding.bottom = Math.max(
+          adjustedPadding.bottom ?? 0,
+          42 + Math.max(0, axisPressure.x.maxLineCount - 1) * 16
+        );
+      }
+
+      if (axisPressure.y.needsExtraSpace) {
+        adjustedPadding.left = Math.max(
+          adjustedPadding.left ?? 0,
+          Math.min(260, 56 + Math.round(axisPressure.y.maxLabelLength * 5.5))
+        );
+      }
+
+      if (quantitativeAxisPressure.y.needsExtraSpace) {
+        adjustedPadding.left = Math.max(
+          adjustedPadding.left ?? 0,
+          Math.min(220, 48 + quantitativeAxisPressure.y.maxTickLength * 9)
+        );
+      }
+
+      if (quantitativeAxisPressure.x.needsExtraSpace) {
+        adjustedPadding.bottom = Math.max(
+          adjustedPadding.bottom ?? 0,
+          52
+        );
+      }
+
+      adjustedPadding.top = Math.max(adjustedPadding.top ?? 0, fullscreen ? 28 : 22);
     }
+
+    const normalizeAxisLabels = (encoding?: Record<string, unknown>): void => {
+      if (!encoding) {
+        return;
+      }
+
+      const x = encoding['x'];
+      if (x && typeof x === 'object' && axisPressure.x.needsExtraSpace) {
+        const xRecord = x as Record<string, unknown>;
+        const axis = xRecord['axis'];
+        xRecord['axis'] = {
+          ...(axis && typeof axis === 'object' ? (axis as Record<string, unknown>) : {}),
+          labelAngle: 0,
+          labelLimit: Math.max(120, Math.min(220, axisPressure.x.maxLabelLength * 10)),
+          labelLineHeight: 14,
+          labelPadding: 10
+        };
+      }
+
+      const y = encoding['y'];
+      if (y && typeof y === 'object' && axisPressure.y.needsExtraSpace) {
+        const yRecord = y as Record<string, unknown>;
+        const axis = yRecord['axis'];
+        yRecord['axis'] = {
+          ...(axis && typeof axis === 'object' ? (axis as Record<string, unknown>) : {}),
+          labelLimit: Math.max(180, Math.min(320, axisPressure.y.maxLabelLength * 9)),
+          labelLineHeight: 14,
+          labelPadding: 8
+        };
+      }
+
+      if (y && typeof y === 'object' && quantitativeAxisPressure.y.needsExtraSpace) {
+        const yRecord = y as Record<string, unknown>;
+        const axis = yRecord['axis'];
+        yRecord['axis'] = {
+          ...(axis && typeof axis === 'object' ? (axis as Record<string, unknown>) : {}),
+          labelLimit: Math.max(120, quantitativeAxisPressure.y.maxTickLength * 11),
+          labelPadding: 10,
+          tickCount: 6
+        };
+      }
+
+      if (x && typeof x === 'object' && quantitativeAxisPressure.x.needsExtraSpace) {
+        const xRecord = x as Record<string, unknown>;
+        const axis = xRecord['axis'];
+        xRecord['axis'] = {
+          ...(axis && typeof axis === 'object' ? (axis as Record<string, unknown>) : {}),
+          labelLimit: Math.max(120, quantitativeAxisPressure.x.maxTickLength * 10),
+          labelPadding: 10,
+          tickCount: 6
+        };
+      }
+    };
+
+    normalizeAxisLabels(next.encoding);
+    next.layer?.forEach((layer) => normalizeAxisLabels(layer['encoding'] as Record<string, unknown> | undefined));
 
     if (fullscreen) {
       const normalizeLegend = (encoding?: Record<string, unknown>): void => {
@@ -347,7 +443,48 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
 
   closeExpanded(): void {
     this.expanded.set(false);
+    this.cleanupEmbeddedChart(this.fullscreenChartHost?.nativeElement);
+    this.removeOrphanedTooltips();
     this.scheduleInlineRender();
+  }
+
+  private setFinalizeForHost(host: HTMLDivElement, finalize?: (() => void) | undefined): void {
+    if (host === this.chartHost?.nativeElement) {
+      this.inlineFinalize = finalize;
+      return;
+    }
+
+    if (host === this.fullscreenChartHost?.nativeElement) {
+      this.fullscreenFinalize = finalize;
+    }
+  }
+
+  private cleanupEmbeddedChart(host?: HTMLDivElement): void {
+    if (!host) {
+      return;
+    }
+
+    if (host === this.chartHost?.nativeElement && this.inlineFinalize) {
+      this.inlineFinalize();
+      this.inlineFinalize = undefined;
+    }
+
+    if (host === this.fullscreenChartHost?.nativeElement && this.fullscreenFinalize) {
+      this.fullscreenFinalize();
+      this.fullscreenFinalize = undefined;
+    }
+
+    host.innerHTML = '';
+  }
+
+  private removeOrphanedTooltips(): void {
+    if (typeof document === 'undefined') {
+      return;
+    }
+
+    document
+      .querySelectorAll('.vega-tooltip, #vg-tooltip-element')
+      .forEach((element) => element.remove());
   }
 
   private getLegendPressure(spec: Record<string, unknown>): { requiresExtraWidth: boolean; extraWidth: number } {
@@ -402,6 +539,127 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
     );
 
     return { requiresExtraWidth, extraWidth };
+  }
+
+  private getAxisLabelPressure(spec: Record<string, unknown>): {
+    x: { needsExtraSpace: boolean; maxLabelLength: number; maxLineCount: number };
+    y: { needsExtraSpace: boolean; maxLabelLength: number; maxLineCount: number };
+  } {
+    const dataValues = this.extractDataValues(spec);
+
+    const analyzeAxis = (axisKey: 'x' | 'y'): { needsExtraSpace: boolean; maxLabelLength: number; maxLineCount: number } => {
+      const fields: string[] = [];
+
+      const inspectEncoding = (encoding?: Record<string, unknown>): void => {
+        const axis = encoding?.[axisKey];
+        if (!axis || typeof axis !== 'object') {
+          return;
+        }
+
+        const axisRecord = axis as Record<string, unknown>;
+        if (axisRecord['type'] !== 'nominal' && axisRecord['type'] !== 'ordinal') {
+          return;
+        }
+
+        const field = axisRecord['field'];
+        if (typeof field === 'string') {
+          fields.push(field);
+        }
+      };
+
+      inspectEncoding(spec['encoding'] as Record<string, unknown> | undefined);
+      const layers = Array.isArray(spec['layer']) ? (spec['layer'] as Array<Record<string, unknown>>) : [];
+      layers.forEach((layer) => inspectEncoding(layer['encoding'] as Record<string, unknown> | undefined));
+
+      const labels = new Set<string>();
+      for (const field of fields) {
+        for (const row of dataValues) {
+          const value = row[field];
+          if (typeof value === 'string' && value.trim()) {
+            labels.add(value.trim());
+          }
+        }
+      }
+
+      const stats = Array.from(labels).map((label) => {
+        const lines = label.split(/\n+/);
+        return {
+          maxLineLength: lines.reduce((max, line) => Math.max(max, line.trim().length), 0),
+          lineCount: lines.length
+        };
+      });
+
+      const maxLabelLength = stats.reduce((max, item) => Math.max(max, item.maxLineLength), 0);
+      const maxLineCount = stats.reduce((max, item) => Math.max(max, item.lineCount), 1);
+
+      return {
+        needsExtraSpace: maxLineCount > 1 || maxLabelLength > (axisKey === 'x' ? 12 : 18),
+        maxLabelLength,
+        maxLineCount
+      };
+    };
+
+    return {
+      x: analyzeAxis('x'),
+      y: analyzeAxis('y')
+    };
+  }
+
+  private getQuantitativeAxisPressure(spec: Record<string, unknown>): {
+    x: { needsExtraSpace: boolean; maxTickLength: number };
+    y: { needsExtraSpace: boolean; maxTickLength: number };
+  } {
+    const dataValues = this.extractDataValues(spec);
+
+    const analyzeAxis = (axisKey: 'x' | 'y'): { needsExtraSpace: boolean; maxTickLength: number } => {
+      const fields: string[] = [];
+
+      const inspectEncoding = (encoding?: Record<string, unknown>): void => {
+        const axis = encoding?.[axisKey];
+        if (!axis || typeof axis !== 'object') {
+          return;
+        }
+
+        const axisRecord = axis as Record<string, unknown>;
+        if (axisRecord['type'] !== 'quantitative') {
+          return;
+        }
+
+        const field = axisRecord['field'];
+        if (typeof field === 'string') {
+          fields.push(field);
+        }
+      };
+
+      inspectEncoding(spec['encoding'] as Record<string, unknown> | undefined);
+      const layers = Array.isArray(spec['layer']) ? (spec['layer'] as Array<Record<string, unknown>>) : [];
+      layers.forEach((layer) => inspectEncoding(layer['encoding'] as Record<string, unknown> | undefined));
+
+      let maxTickLength = 0;
+      for (const field of fields) {
+        for (const row of dataValues) {
+          const value = row[field];
+          if (typeof value !== 'number' || !Number.isFinite(value)) {
+            continue;
+          }
+
+          const formatted = Math.abs(value) >= 1000
+            ? Math.round(value).toLocaleString('en-US')
+            : value.toFixed(2);
+          maxTickLength = Math.max(maxTickLength, formatted.length);
+        }
+      }
+
+      return {
+        needsExtraSpace: maxTickLength > (axisKey === 'y' ? 5 : 8),
+        maxTickLength
+      };
+    };
+
+    return {
+      x: analyzeAxis('x'),
+      y: analyzeAxis('y')
+    };
   }
 
   private extractDataValues(spec: Record<string, unknown>): Array<Record<string, unknown>> {
