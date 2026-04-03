@@ -92,7 +92,7 @@ export interface ApiMessage {
     content: string;
     run_id?: string;
   }>;
-  vega_lite?: Record<string, unknown>;
+  vega_lite?: Record<string, unknown> | Record<string, unknown>[];
 }
 
 export interface SignInRequest {
@@ -154,7 +154,7 @@ export interface ConversationChatEntry {
     content: string;
     run_id?: string;
   }>;
-  vega_lite?: Record<string, unknown>;
+  vega_lite?: Record<string, unknown> | Record<string, unknown>[];
 }
 
 export interface UpdateConversationRequest {
@@ -226,7 +226,7 @@ export interface StreamEventPayload {
   description?: string;
   goal?: string;
   status?: 'started' | 'completed' | 'failed';
-  vega_lite?: Record<string, unknown>;
+  vega_lite?: Record<string, unknown> | Record<string, unknown>[];
 }
 
 export interface StreamCallbacks {
