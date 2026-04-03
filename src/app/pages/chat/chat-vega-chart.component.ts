@@ -283,9 +283,15 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
 
       const adjustedPadding = next.padding as { left?: number; right?: number; top?: number; bottom?: number };
       if (axisPressure.x.needsExtraSpace) {
+        const plotWidth = targetWidth - ((adjustedPadding.left ?? 0) + (adjustedPadding.right ?? 0));
+        const spacePerLabel = axisPressure.x.labelCount > 0 ? plotWidth / axisPressure.x.labelCount : plotWidth;
+        const labelPixelWidth = axisPressure.x.maxLabelLength * 8;
+        const willAngle = spacePerLabel < labelPixelWidth * 1.2;
         adjustedPadding.bottom = Math.max(
           adjustedPadding.bottom ?? 0,
-          42 + Math.max(0, axisPressure.x.maxLineCount - 1) * 16
+          willAngle
+            ? 60 + Math.round(axisPressure.x.maxLabelLength * 4.5)
+            : 42 + Math.max(0, axisPressure.x.maxLineCount - 1) * 16
         );
       }
 
@@ -322,9 +328,14 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
       if (x && typeof x === 'object' && axisPressure.x.needsExtraSpace) {
         const xRecord = x as Record<string, unknown>;
         const axis = xRecord['axis'];
+        const plotWidth = targetWidth - (originalLeftPadding + originalRightPadding);
+        const spacePerLabel = axisPressure.x.labelCount > 0 ? plotWidth / axisPressure.x.labelCount : plotWidth;
+        const labelPixelWidth = axisPressure.x.maxLabelLength * 8;
+        const needsAngle = spacePerLabel < labelPixelWidth * 1.2;
         xRecord['axis'] = {
           ...(axis && typeof axis === 'object' ? (axis as Record<string, unknown>) : {}),
-          labelAngle: 0,
+          labelAngle: needsAngle ? -45 : 0,
+          labelAlign: needsAngle ? 'right' : undefined,
           labelLimit: Math.max(120, Math.min(220, axisPressure.x.maxLabelLength * 10)),
           labelLineHeight: 14,
           labelPadding: 10
@@ -542,12 +553,12 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
   }
 
   private getAxisLabelPressure(spec: Record<string, unknown>): {
-    x: { needsExtraSpace: boolean; maxLabelLength: number; maxLineCount: number };
-    y: { needsExtraSpace: boolean; maxLabelLength: number; maxLineCount: number };
+    x: { needsExtraSpace: boolean; maxLabelLength: number; maxLineCount: number; labelCount: number };
+    y: { needsExtraSpace: boolean; maxLabelLength: number; maxLineCount: number; labelCount: number };
   } {
     const dataValues = this.extractDataValues(spec);
 
-    const analyzeAxis = (axisKey: 'x' | 'y'): { needsExtraSpace: boolean; maxLabelLength: number; maxLineCount: number } => {
+    const analyzeAxis = (axisKey: 'x' | 'y'): { needsExtraSpace: boolean; maxLabelLength: number; maxLineCount: number; labelCount: number } => {
       const fields: string[] = [];
 
       const inspectEncoding = (encoding?: Record<string, unknown>): void => {
@@ -595,7 +606,8 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
       return {
         needsExtraSpace: maxLineCount > 1 || maxLabelLength > (axisKey === 'x' ? 12 : 18),
         maxLabelLength,
-        maxLineCount
+        maxLineCount,
+        labelCount: labels.size
       };
     };
 

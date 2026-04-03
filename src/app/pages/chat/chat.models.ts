@@ -8,7 +8,7 @@ export interface Message {
   description?: string;
   goal?: string;
   status?: 'started' | 'completed' | 'failed';
-  vegaLite?: Record<string, unknown>;
+  vegaLite?: Record<string, unknown>[];
 }
 
 export interface MessageGroup {

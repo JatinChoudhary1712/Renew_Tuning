@@ -221,13 +221,15 @@ export class ChatMessageComponent {
         continue;
       }
 
-      if (message.role === 'chart' && message.vegaLite) {
+      if (message.role === 'chart' && message.vegaLite?.length) {
         flushAssistantBuffer();
-        items.push({
-          id: message.id,
-          kind: 'chart',
-          vegaLite: message.vegaLite
-        });
+        for (const [specIndex, spec] of message.vegaLite.entries()) {
+          items.push({
+            id: `${message.id}:chart:${specIndex}`,
+            kind: 'chart',
+            vegaLite: spec
+          });
+        }
       }
     }
 

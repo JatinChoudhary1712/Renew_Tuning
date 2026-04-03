@@ -119,6 +119,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   private shouldAutoScroll = false;
   private pendingScrollBehavior: ScrollBehavior = 'auto';
   private stickToBottom = true;
+  private interactionPausedUntil = 0;
   private resizeStartX = 0;
   private resizeStartWidth = 272;
   private removeResizeMoveListener?: () => void;
@@ -429,10 +430,12 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     const lastTime = group.messages[group.messages.length - 1]?.time ?? new Date();
     this.renderPdfHeader(lastTime, layout);
 
-    const charts = group.messages.filter((message) => message.role === 'chart' && message.vegaLite);
-    for (const chart of charts) {
-      await this.renderPdfChart(chart.vegaLite!, layout);
-      layout.cursorY += 16;
+    const chartMessages = group.messages.filter((message) => message.role === 'chart' && message.vegaLite?.length);
+    for (const chart of chartMessages) {
+      for (const spec of chart.vegaLite!) {
+        await this.renderPdfChart(spec, layout);
+        layout.cursorY += 16;
+      }
     }
 
     const assistantContent = group.messages
@@ -531,10 +534,12 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       return;
     }
 
-    const charts = group.messages.filter((message) => message.role === 'chart' && message.vegaLite);
-    for (const chart of charts) {
-      await this.renderPdfChart(chart.vegaLite!, layout);
-      layout.cursorY += 16;
+    const chartMessages = group.messages.filter((message) => message.role === 'chart' && message.vegaLite?.length);
+    for (const chart of chartMessages) {
+      for (const spec of chart.vegaLite!) {
+        await this.renderPdfChart(spec, layout);
+        layout.cursorY += 16;
+      }
     }
 
     const assistantContent = group.messages
@@ -1120,6 +1125,10 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       return;
     }
 
+    if (Date.now() < this.interactionPausedUntil) {
+      return;
+    }
+
     const isNearBottom = this.isNearBottom(scrollElement);
     this.stickToBottom = isNearBottom;
     this.showScrollToBottom.set(!isNearBottom);
@@ -1132,6 +1141,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
     this.stickToBottom = false;
     this.shouldAutoScroll = false;
+    this.interactionPausedUntil = Date.now() + 1500;
     this.showScrollToBottom.set(true);
   }
 
