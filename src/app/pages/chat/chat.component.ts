@@ -97,6 +97,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   toasts = this.chatState.toasts;
   copiedMessageId = signal<string | null>(null);
   selectedTools = signal<Message[]>([]);
+  pdfGenerating = signal(false);
 
   // Empty-state quick prompts.
   readonly suggestions = [
@@ -359,6 +360,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   }
 
   async downloadMessagePdf(group: MessageGroup): Promise<void> {
+    this.pdfGenerating.set(true);
     try {
       const pdf = new jsPDF({
         unit: 'pt',
@@ -382,6 +384,8 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       this.pushToast('PDF downloaded to your browser default Downloads folder.', 'success');
     } catch (error) {
       this.pushToast(this.getPdfFailureMessage(error), 'error');
+    } finally {
+      this.pdfGenerating.set(false);
     }
   }
 
@@ -392,6 +396,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       return;
     }
 
+    this.pdfGenerating.set(true);
     try {
       const pdf = new jsPDF({
         unit: 'pt',
@@ -414,6 +419,8 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       this.pushToast('Chat PDF downloaded to your browser default Downloads folder.', 'success');
     } catch (error) {
       this.pushToast(this.getPdfFailureMessage(error), 'error');
+    } finally {
+      this.pdfGenerating.set(false);
     }
   }
 
@@ -823,17 +830,19 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     const chartCanvas = await this.renderChartToCanvas(spec);
     const usableWidth = layout.pageWidth - layout.marginX * 2;
     const chartRatio = chartCanvas.height / chartCanvas.width || 0.66;
-    const chartHeight = usableWidth * chartRatio;
+    const renderWidth = Math.min(usableWidth, usableWidth * 0.85);
+    const renderHeight = renderWidth * chartRatio;
 
     const spaceLeft = layout.pageHeight - layout.marginY - layout.cursorY;
-    if (chartHeight + 8 > spaceLeft) {
+    if (renderHeight + 8 > spaceLeft) {
       layout.pdf.addPage();
       layout.cursorY = layout.marginY;
     }
 
     const imageData = chartCanvas.toDataURL('image/png');
-    layout.pdf.addImage(imageData, 'PNG', layout.marginX, layout.cursorY, usableWidth, chartHeight, undefined, 'FAST');
-    layout.cursorY += chartHeight + 8;
+    const offsetX = layout.marginX + (usableWidth - renderWidth) / 2;
+    layout.pdf.addImage(imageData, 'PNG', offsetX, layout.cursorY, renderWidth, renderHeight, undefined, 'FAST');
+    layout.cursorY += renderHeight + 8;
   }
 
   private buildPdfMessageGroups(messages: Message[]): MessageGroup[] {
