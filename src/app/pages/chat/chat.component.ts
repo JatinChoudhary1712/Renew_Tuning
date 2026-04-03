@@ -427,40 +427,37 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   }
 
   private async renderPdfAssistantGroup(group: MessageGroup, layout: PdfLayoutContext): Promise<void> {
-    const lastTime = group.messages[group.messages.length - 1]?.time ?? new Date();
-    this.renderPdfHeader(lastTime, layout);
-
-    const chartMessages = group.messages.filter((message) => message.role === 'chart' && message.vegaLite?.length);
-    for (const chart of chartMessages) {
-      for (const spec of chart.vegaLite!) {
-        await this.renderPdfChart(spec, layout);
-        layout.cursorY += 16;
-      }
-    }
-
     const assistantContent = group.messages
       .filter((message) => message.role === 'assistant')
       .map((message) => message.content)
       .join('');
-    if (!assistantContent.trim()) {
-      return;
+
+    if (assistantContent.trim()) {
+      const renderedHtml = await this.markdownRenderer.render(assistantContent);
+      const parser = new DOMParser();
+      const documentNode = parser.parseFromString(`<div class="markdown-body">${renderedHtml}</div>`, 'text/html');
+      const root = documentNode.body.firstElementChild;
+      if (root) {
+        Array.from(root.children).forEach((node) => {
+          this.renderPdfNode(node as HTMLElement, layout);
+        });
+      }
     }
 
-    const renderedHtml = await this.markdownRenderer.render(assistantContent);
-    const parser = new DOMParser();
-    const documentNode = parser.parseFromString(`<div class="markdown-body">${renderedHtml}</div>`, 'text/html');
-    const root = documentNode.body.firstElementChild;
-    if (!root) {
-      return;
+    const chartMessages = group.messages.filter((message) => message.role === 'chart' && message.vegaLite?.length);
+    if (chartMessages.length) {
+      layout.cursorY += 12;
+      for (const chart of chartMessages) {
+        for (const spec of chart.vegaLite!) {
+          await this.renderPdfChart(spec, layout);
+          layout.cursorY += 16;
+        }
+      }
     }
-
-    Array.from(root.children).forEach((node) => {
-      this.renderPdfNode(node as HTMLElement, layout);
-    });
   }
 
   private async renderPdfConversation(conversation: Conversation, layout: PdfLayoutContext): Promise<void> {
-    this.renderPdfHeader(conversation.createdAt, layout, 'Chat Export', conversation.title);
+    this.renderPdfHeader(conversation.createdAt, layout, 'Chat Export');
 
     const groups = this.buildPdfMessageGroups(conversation.messages);
     for (const [index, group] of groups.entries()) {
@@ -486,40 +483,40 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   ): void {
     const { pdf, marginX } = layout;
     pdf.setFont('ArialUnicode', 'bold');
-    pdf.setFontSize(17);
+    pdf.setFontSize(14);
     pdf.text(title, marginX, layout.cursorY);
-    layout.cursorY += 18;
+    layout.cursorY += 16;
 
     if (subtitle?.trim()) {
       pdf.setFont('ArialUnicode', 'normal');
-      pdf.setFontSize(11);
+      pdf.setFontSize(9);
       pdf.setTextColor(35, 49, 41);
       pdf.text(subtitle.trim(), marginX, layout.cursorY);
-      layout.cursorY += 16;
+      layout.cursorY += 14;
     }
 
     pdf.setFont('ArialUnicode', 'normal');
-    pdf.setFontSize(10);
+    pdf.setFontSize(8);
     pdf.setTextColor(100, 116, 104);
     pdf.text(`Generated ${this.formatMessageTime(time)}`, marginX, layout.cursorY);
-    layout.cursorY += 26;
+    layout.cursorY += 20;
     pdf.setTextColor(35, 49, 41);
   }
 
   private async renderPdfConversationGroup(group: MessageGroup, layout: PdfLayoutContext): Promise<void> {
     const timestamp = group.messages[group.messages.length - 1]?.time;
 
-    this.ensurePdfSpace(layout, 40);
+    this.ensurePdfSpace(layout, 32);
     layout.pdf.setFont('ArialUnicode', 'bold');
-    layout.pdf.setFontSize(13);
+    layout.pdf.setFontSize(10);
     layout.pdf.setTextColor(35, 49, 41);
     layout.pdf.text(group.kind === 'user' ? 'You' : 'Assistant', layout.marginX, layout.cursorY);
 
     if (timestamp) {
       layout.pdf.setFont('ArialUnicode', 'normal');
-      layout.pdf.setFontSize(9);
+      layout.pdf.setFontSize(7.5);
       layout.pdf.setTextColor(100, 116, 104);
-      layout.pdf.text(this.formatMessageTime(timestamp), layout.marginX, layout.cursorY + 14);
+      layout.pdf.text(this.formatMessageTime(timestamp), layout.marginX, layout.cursorY + 13);
     }
 
     layout.cursorY += 30;
@@ -527,19 +524,11 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
     if (group.kind === 'user') {
       this.renderPdfRichText([{ text: group.messages[0]?.content ?? '' }], layout, {
-        fontSize: 13,
-        lineHeight: 20,
-        spacingAfter: 8
+        fontSize: 9.5,
+        lineHeight: 15,
+        spacingAfter: 6
       });
       return;
-    }
-
-    const chartMessages = group.messages.filter((message) => message.role === 'chart' && message.vegaLite?.length);
-    for (const chart of chartMessages) {
-      for (const spec of chart.vegaLite!) {
-        await this.renderPdfChart(spec, layout);
-        layout.cursorY += 16;
-      }
     }
 
     const assistantContent = group.messages
@@ -547,21 +536,28 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       .map((message) => message.content)
       .join('');
 
-    if (!assistantContent.trim()) {
-      return;
+    if (assistantContent.trim()) {
+      const renderedHtml = await this.markdownRenderer.render(assistantContent);
+      const parser = new DOMParser();
+      const documentNode = parser.parseFromString(`<div class="markdown-body">${renderedHtml}</div>`, 'text/html');
+      const root = documentNode.body.firstElementChild;
+      if (root) {
+        Array.from(root.children).forEach((node) => {
+          this.renderPdfNode(node as HTMLElement, layout);
+        });
+      }
     }
 
-    const renderedHtml = await this.markdownRenderer.render(assistantContent);
-    const parser = new DOMParser();
-    const documentNode = parser.parseFromString(`<div class="markdown-body">${renderedHtml}</div>`, 'text/html');
-    const root = documentNode.body.firstElementChild;
-    if (!root) {
-      return;
+    const chartMessages = group.messages.filter((message) => message.role === 'chart' && message.vegaLite?.length);
+    if (chartMessages.length) {
+      layout.cursorY += 12;
+      for (const chart of chartMessages) {
+        for (const spec of chart.vegaLite!) {
+          await this.renderPdfChart(spec, layout);
+          layout.cursorY += 16;
+        }
+      }
     }
-
-    Array.from(root.children).forEach((node) => {
-      this.renderPdfNode(node as HTMLElement, layout);
-    });
   }
 
   private renderPdfConversationDivider(layout: PdfLayoutContext): void {
@@ -616,19 +612,19 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
     const headingLevel = /^h[1-6]$/.test(tag) ? Number(tag[1]) : null;
     const headingStyles = {
-      1: { fontSize: 24, lineHeight: 31, spacingAfter: 14 },
-      2: { fontSize: 20, lineHeight: 27, spacingAfter: 12 },
-      3: { fontSize: 17, lineHeight: 24, spacingAfter: 10 },
-      4: { fontSize: 15, lineHeight: 21, spacingAfter: 8 },
-      5: { fontSize: 14, lineHeight: 20, spacingAfter: 8 },
-      6: { fontSize: 13, lineHeight: 19, spacingAfter: 8 }
+      1: { fontSize: 15, lineHeight: 21, spacingAfter: 10 },
+      2: { fontSize: 13, lineHeight: 19, spacingAfter: 9 },
+      3: { fontSize: 12, lineHeight: 17, spacingAfter: 8 },
+      4: { fontSize: 11, lineHeight: 16, spacingAfter: 7 },
+      5: { fontSize: 10.5, lineHeight: 15, spacingAfter: 6 },
+      6: { fontSize: 10, lineHeight: 14, spacingAfter: 6 }
     } as const;
     const selectedHeadingStyle = headingLevel ? headingStyles[headingLevel as keyof typeof headingStyles] : null;
 
     this.renderPdfRichText(segments, layout, {
-      fontSize: selectedHeadingStyle?.fontSize ?? 13,
-      lineHeight: selectedHeadingStyle?.lineHeight ?? 20,
-      spacingAfter: selectedHeadingStyle?.spacingAfter ?? 10,
+      fontSize: selectedHeadingStyle?.fontSize ?? 9.5,
+      lineHeight: selectedHeadingStyle?.lineHeight ?? 15,
+      spacingAfter: selectedHeadingStyle?.spacingAfter ?? 6,
       forceBold: !!headingLevel
     });
   }
@@ -672,10 +668,10 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       const markerSegments: PdfInlineSegment[] = [{ text: marker, bold: true }];
       const contentSegments = this.extractInlineSegments(child as HTMLElement);
       this.renderPdfRichText([...markerSegments, ...contentSegments], layout, {
-        fontSize: 13,
-        lineHeight: 20,
-        indent: 8,
-        spacingAfter: 3
+        fontSize: 9.5,
+        lineHeight: 15,
+        indent: 14,
+        spacingAfter: 5
       });
     });
   }
@@ -688,10 +684,10 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
     const startY = layout.cursorY;
     this.renderPdfRichText(segments, layout, {
-      fontSize: 13,
-      lineHeight: 20,
+      fontSize: 9.5,
+      lineHeight: 15,
       indent: 18,
-      spacingAfter: 8
+      spacingAfter: 6
     });
     layout.pdf.setDrawColor(216, 231, 220);
     layout.pdf.setLineWidth(2);
@@ -702,8 +698,8 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   private renderPdfCodeBlock(node: HTMLElement, layout: PdfLayoutContext): void {
     const text = this.extractNodeText(node).replace(/\t/g, '  ').trim();
     const { pdf, marginX, pageWidth } = layout;
-    const fontSize = 10;
-    const lineHeight = 14;
+    const fontSize = 8;
+    const lineHeight = 12;
     const maxWidth = pageWidth - marginX * 2 - 24;
     const lines = pdf.splitTextToSize(text, maxWidth);
     const height = lines.length * lineHeight + 20;
@@ -736,30 +732,37 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
     const { pdf, marginX, pageWidth } = layout;
     const tableWidth = pageWidth - marginX * 2;
-    const fontSize = 12;
-    const lineHeight = 16;
+    const fontSize = 8.5;
+    const lineHeight = 12;
+    const cellPadX = 6;
+    const cellPadY = 5;
     const columnWidths = this.calculatePdfTableColumnWidths(pdf, rows, tableWidth, fontSize);
+    const headerRow = rows[0];
 
-    rows.forEach((row, rowIndex) => {
+    const renderTableRow = (row: string[], isHeader: boolean): void => {
       const cellLines = row.map((cell, cellIndex) =>
-        pdf.splitTextToSize(cell || ' ', Math.max(40, columnWidths[cellIndex] - 12))
+        pdf.splitTextToSize(cell || ' ', Math.max(30, columnWidths[cellIndex] - cellPadX * 2))
       );
-      const rowHeight = Math.max(...cellLines.map((lines) => lines.length), 1) * lineHeight + 12;
+      const rowHeight = Math.max(...cellLines.map((lines) => lines.length), 1) * lineHeight + cellPadY * 2;
 
       this.ensurePdfSpace(layout, rowHeight + 2);
 
       let cellX = marginX;
       row.forEach((_, cellIndex) => {
-        pdf.setDrawColor(216, 231, 220);
-        pdf.setFillColor(rowIndex === 0 ? 241 : 255, rowIndex === 0 ? 247 : 255, rowIndex === 0 ? 243 : 255);
-        pdf.rect(cellX, layout.cursorY, columnWidths[cellIndex], rowHeight, rowIndex === 0 ? 'FD' : 'D');
-        pdf.setFont('ArialUnicode', rowIndex === 0 ? 'bold' : 'normal');
+        pdf.setDrawColor(200, 212, 204);
+        if (isHeader) {
+          pdf.setFillColor(35, 49, 41);
+        } else {
+          pdf.setFillColor(255, 255, 255);
+        }
+        pdf.rect(cellX, layout.cursorY, columnWidths[cellIndex], rowHeight, 'FD');
+        pdf.setFont('ArialUnicode', isHeader ? 'bold' : 'normal');
         pdf.setFontSize(fontSize);
-        pdf.setTextColor(35, 49, 41);
+        pdf.setTextColor(isHeader ? 255 : 35, isHeader ? 255 : 49, isHeader ? 255 : 41);
 
-        let textY = layout.cursorY + 14;
+        let textY = layout.cursorY + cellPadY + fontSize * 0.85;
         (cellLines[cellIndex] as string[]).forEach((line: string) => {
-          pdf.text(line, cellX + 6, textY);
+          pdf.text(line, cellX + cellPadX, textY);
           textY += lineHeight;
         });
 
@@ -767,7 +770,53 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       });
 
       layout.cursorY += rowHeight;
-    });
+    };
+
+    renderTableRow(headerRow, true);
+
+    for (let rowIndex = 1; rowIndex < rows.length; rowIndex++) {
+      const cellLines = rows[rowIndex].map((cell, cellIndex) =>
+        pdf.splitTextToSize(cell || ' ', Math.max(30, columnWidths[cellIndex] - cellPadX * 2))
+      );
+      const rowHeight = Math.max(...cellLines.map((lines) => lines.length), 1) * lineHeight + cellPadY * 2;
+      const spaceLeft = layout.pageHeight - layout.marginY - layout.cursorY;
+
+      if (rowHeight + 2 > spaceLeft) {
+        layout.pdf.addPage();
+        layout.cursorY = layout.marginY;
+        renderTableRow(headerRow, true);
+      }
+
+      renderTableRow(rows[rowIndex], false);
+
+      if (rowIndex % 2 === 0) {
+        const lastRowY = layout.cursorY - rowHeight;
+        pdf.setFillColor(245, 249, 246);
+        pdf.rect(marginX, lastRowY, tableWidth, rowHeight, 'F');
+
+        let cellX = marginX;
+        rows[rowIndex].forEach((_, cellIndex) => {
+          pdf.setDrawColor(200, 212, 204);
+          pdf.rect(cellX, lastRowY, columnWidths[cellIndex], rowHeight, 'D');
+          cellX += columnWidths[cellIndex];
+        });
+
+        cellX = marginX;
+        rows[rowIndex].forEach((_, cellIndex) => {
+          pdf.setFont('ArialUnicode', 'normal');
+          pdf.setFontSize(fontSize);
+          pdf.setTextColor(35, 49, 41);
+          let textY = lastRowY + cellPadY + fontSize * 0.85;
+          (cellLines[cellIndex] as string[]).forEach((line: string) => {
+            pdf.text(line, cellX + cellPadX, textY);
+            textY += lineHeight;
+          });
+          cellX += columnWidths[cellIndex];
+        });
+      }
+    }
+
+    pdf.setTextColor(35, 49, 41);
   }
 
   private async renderPdfChart(spec: Record<string, unknown>, layout: PdfLayoutContext): Promise<void> {
@@ -776,7 +825,12 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     const chartRatio = chartCanvas.height / chartCanvas.width || 0.66;
     const chartHeight = usableWidth * chartRatio;
 
-    this.ensurePdfSpace(layout, chartHeight + 8);
+    const spaceLeft = layout.pageHeight - layout.marginY - layout.cursorY;
+    if (chartHeight + 8 > spaceLeft) {
+      layout.pdf.addPage();
+      layout.cursorY = layout.marginY;
+    }
+
     const imageData = chartCanvas.toDataURL('image/png');
     layout.pdf.addImage(imageData, 'PNG', layout.marginX, layout.cursorY, usableWidth, chartHeight, undefined, 'FAST');
     layout.cursorY += chartHeight + 8;
@@ -949,14 +1003,14 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     fontSize: number
   ): number[] {
     const colCount = Math.max(...rows.map((row) => row.length));
-    const minWidth = 78;
-    const maxWidth = tableWidth * 0.42;
+    const minWidth = Math.min(60, tableWidth / colCount);
+    const maxWidth = tableWidth * (colCount <= 3 ? 0.5 : 0.35);
     const rawWidths = Array.from({ length: colCount }, (_, index) => {
       const widestCell = Math.max(
         ...rows.map((row, rowIndex) => {
           const cell = row[index] ?? '';
           const style = rowIndex === 0 ? 'bold' : 'normal';
-          return this.measurePdfText(pdf, cell || ' ', fontSize, style) + 18;
+          return this.measurePdfText(pdf, cell || ' ', fontSize, style) + 20;
         })
       );
       return Math.max(minWidth, Math.min(maxWidth, widestCell));
