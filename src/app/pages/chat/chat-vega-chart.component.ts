@@ -9,7 +9,7 @@ import embed, { VisualizationSpec } from 'vega-embed';
   imports: [NgIf, LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="overflow-hidden rounded-2xl border border-[var(--border)] bg-white/70 p-3">
+    <div *ngIf="!error()" class="overflow-hidden rounded-2xl border border-[var(--border)] bg-white/70 p-3">
       <div class="mb-2 flex items-center justify-end">
         <button
           type="button"
@@ -24,9 +24,6 @@ import embed, { VisualizationSpec } from 'vega-embed';
 
       <div class="w-full overflow-x-auto">
         <div #chartHost class="inline-block min-h-[180px]"></div>
-      </div>
-      <div *ngIf="error()" class="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-        This chart couldn’t be rendered from the response data.
       </div>
     </div>
 
