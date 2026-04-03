@@ -147,5 +147,12 @@
 
   <app-chat-toaster [toasts]="toasts()" />
 
+  <div *ngIf="pdfGenerating()" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div class="flex flex-col items-center gap-3 rounded-2xl bg-white px-8 py-6 shadow-xl">
+      <span class="h-6 w-6 animate-spin rounded-full border-[3px] border-[var(--primary-soft-border)] border-t-[var(--primary)]"></span>
+      <span class="text-sm font-medium text-slate-700">Generating PDF...</span>
+    </div>
+  </div>
+
   <div *ngIf="isResizingSidebar()" class="fixed inset-0 z-40 hidden cursor-col-resize md:block"></div>
 </div>
