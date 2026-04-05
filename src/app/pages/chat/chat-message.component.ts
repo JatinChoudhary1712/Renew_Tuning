@@ -2,20 +2,22 @@ import { Component, computed, input, output, signal } from '@angular/core';
 import { NgClass, NgFor, NgIf } from '@angular/common';
 import { ChevronDown, Copy, Download, LucideAngularModule, Wrench } from 'lucide-angular';
 import { MarkdownRendererComponent } from '../../shared/markdown-renderer.component';
+import { ChatJsonTableComponent } from './chat-json-table.component';
 import { ChatVegaChartComponent } from './chat-vega-chart.component';
 import { Message, MessageGroup } from './chat.models';
 
 interface AssistantSurfaceItem {
   id: string;
-  kind: 'assistant' | 'chart';
+  kind: 'assistant' | 'chart' | 'table';
   content?: string;
   vegaLite?: Record<string, unknown>;
+  tableData?: unknown;
 }
 
 @Component({
   standalone: true,
   selector: 'app-chat-message',
-  imports: [NgIf, NgFor, NgClass, LucideAngularModule, MarkdownRendererComponent, ChatVegaChartComponent],
+  imports: [NgIf, NgFor, NgClass, LucideAngularModule, MarkdownRendererComponent, ChatVegaChartComponent, ChatJsonTableComponent],
   template: `
     <div class="mb-4">
       <div class="flex min-w-0 items-start gap-2" [class.justify-end]="group().kind === 'user'">
@@ -24,14 +26,15 @@ interface AssistantSurfaceItem {
         </div>
 
         <div
-          class="w-full md:w-auto"
-          [ngClass]="group().kind === 'assistant' ? 'max-w-[calc(100%-2.5rem)] min-w-0' : 'max-w-[80%]'"
+          [ngClass]="group().kind === 'assistant'
+            ? (hasStructuredVisual() ? 'w-full min-w-0 max-w-none' : 'w-full md:w-auto max-w-[calc(100%-2.5rem)] min-w-0')
+            : 'w-full md:w-auto max-w-[80%]'"
         >
           <ng-container *ngIf="group().kind === 'assistant'; else userBubble">
             <div
               *ngIf="hasVisibleAssistantSurface()"
               [attr.data-assistant-surface-id]="hasAssistantResponse() ? primaryAssistantMessage().id : null"
-              class="overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface-strong)] shadow-[0_14px_28px_rgba(15,23,42,0.05)]"
+              class="rounded-[20px] border border-[var(--border)] bg-[var(--surface-strong)] shadow-[0_14px_28px_rgba(15,23,42,0.05)]"
             >
             <div
               *ngIf="stepUpdates().length"
@@ -95,6 +98,10 @@ interface AssistantSurfaceItem {
                     <app-chat-vega-chart
                       *ngIf="item.kind === 'chart'"
                       [spec]="item.vegaLite || null"
+                    />
+                    <app-chat-json-table
+                      *ngIf="item.kind === 'table'"
+                      [data]="item.tableData"
                     />
                     <div *ngIf="item.kind === 'assistant'" class="text-sm leading-7 text-[var(--foreground)]">
                       <app-markdown-renderer
@@ -195,6 +202,10 @@ export class ChatMessageComponent {
     this.group().messages.some((message) => message.role === 'assistant')
   );
 
+  readonly hasStructuredVisual = computed(() =>
+    this.group().messages.some((message) => message.role === 'chart' || message.role === 'table')
+  );
+
   readonly assistantSurfaceItems = computed<AssistantSurfaceItem[]>(() => {
     const items: AssistantSurfaceItem[] = [];
     let assistantBuffer = '';
@@ -230,6 +241,16 @@ export class ChatMessageComponent {
             vegaLite: spec
           });
         }
+        continue;
+      }
+
+      if (message.role === 'table') {
+        flushAssistantBuffer();
+        items.push({
+          id: message.id,
+          kind: 'table',
+          tableData: message.tableData ?? message.content
+        });
       }
     }
 

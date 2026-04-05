@@ -75,9 +75,9 @@ export class ChatStateService {
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
       this.conversations.set(remoteConversations);
-    } catch {
+    } catch (error) {
       this.conversations.set([]);
-      this.showToast('Failed to load conversations.', 'error');
+      this.showToast(this.getErrorToastMessage(error), 'error');
     } finally {
       this.sidebarLoading.set(false);
     }
@@ -147,8 +147,8 @@ export class ChatStateService {
             : item
         )
       );
-    } catch {
-      this.showToast('Failed to load chat.', 'error');
+    } catch (error) {
+      this.showToast(this.getErrorToastMessage(error), 'error');
     } finally {
       this.conversationLoading.set(false);
     }
@@ -163,8 +163,8 @@ export class ChatStateService {
     if (conversation.backendId) {
       try {
         await firstValueFrom(this.chatApi.deleteConversation(conversation.backendId));
-      } catch {
-        this.showToast('Failed to delete chat.', 'error');
+      } catch (error) {
+        this.showToast(this.getErrorToastMessage(error), 'error');
         return;
       }
     }
@@ -349,7 +349,7 @@ export class ChatStateService {
         ...failedConversation,
         needsReload: true
       });
-      this.showToast('Failed to save chat changes.', 'error');
+      this.showToast(this.getErrorToastMessage(), 'error');
       if (failedConversation.backendId) {
         await this.selectConversation(failedConversation.id);
       }
@@ -388,12 +388,7 @@ export class ChatStateService {
   }
 
   private getStreamFailureMessage(error?: Error): string {
-    const detail = error?.message?.trim();
-    if (!detail) {
-      return 'Failed to stream assistant response. Saving your prompt instead.';
-    }
-
-    return `Failed to stream assistant response. Saving your prompt instead. ${detail}`;
+    return this.getErrorToastMessage(error);
   }
 
   private async ensureRemoteConversation(
@@ -423,8 +418,8 @@ export class ChatStateService {
         createdAt: new Date(response.data.createdAt || conversation.createdAt),
         needsReload: false
       });
-    } catch {
-      this.showToast('Failed to create chat.', 'error');
+    } catch (error) {
+      this.showToast(this.getErrorToastMessage(error), 'error');
       throw new Error('Failed to create chat.');
     }
   }
@@ -461,6 +456,19 @@ export class ChatStateService {
           id: String(message.id),
           workflow: this.workflowReference,
           vega_lite: message.vegaLite
+        });
+        continue;
+      }
+
+      if (message.role === 'table') {
+        entries.push({
+          role: 'table',
+          content: message.tableData ?? message.content,
+          files: [],
+          createdAt: message.time.toISOString(),
+          id: String(message.id),
+          workflow: this.workflowReference,
+          table_data: message.tableData ?? message.content
         });
         continue;
       }
@@ -552,8 +560,8 @@ export class ChatStateService {
     const raw = message as {
       _id?: string;
       id?: string;
-      role?: 'user' | 'assistant' | 'step_update' | 'tool' | 'chart';
-      content?: string;
+      role?: 'user' | 'assistant' | 'step_update' | 'tool' | 'chart' | 'table';
+      content?: unknown;
       createdAt?: string;
       name?: string;
       runId?: string;
@@ -568,6 +576,7 @@ export class ChatStateService {
         run_id?: string;
       }>;
       vega_lite?: Record<string, unknown> | Record<string, unknown>[];
+      table_data?: unknown;
     };
     const baseId = raw.id || raw._id || `${raw.role ?? 'assistant'}:${index}:${raw.createdAt ?? Date.now()}`;
     const baseMessage: Message = {
@@ -586,6 +595,13 @@ export class ChatStateService {
       return [{
         ...baseMessage,
         vegaLite: this.normalizeVegaLite(raw.vega_lite)
+      }];
+    }
+
+    if (baseMessage.role === 'table') {
+      return [{
+        ...baseMessage,
+        tableData: raw.table_data ?? raw.content
       }];
     }
 
@@ -660,12 +676,13 @@ export class ChatStateService {
     return result.length > 0 ? result : undefined;
   }
 
-  private normalizeRole(role?: 'user' | 'assistant' | 'step_update' | 'tool' | 'chart'): Message['role'] {
+  private normalizeRole(role?: 'user' | 'assistant' | 'step_update' | 'tool' | 'chart' | 'table'): Message['role'] {
     switch (role) {
       case 'user':
       case 'step_update':
       case 'tool':
       case 'chart':
+      case 'table':
         return role;
       default:
         return 'assistant';
@@ -710,6 +727,9 @@ export class ChatStateService {
       case 'chart':
         this.pushStreamingChart(event);
         break;
+      case 'table':
+        this.pushStreamingTable(event);
+        break;
       case 'step_update':
         this.upsertStreamingStepUpdate(event);
         break;
@@ -741,6 +761,19 @@ export class ChatStateService {
         content: this.normalizeMessageContent(event.content),
         time: new Date(),
         vegaLite: this.normalizeVegaLite(event.vega_lite)
+      }
+    ]);
+  }
+
+  private pushStreamingTable(event: StreamEventPayload): void {
+    this.streamingMessages.update((messages) => [
+      ...messages,
+      {
+        id: this.createLocalId('message'),
+        role: 'table',
+        content: this.normalizeMessageContent(event.content),
+        time: new Date(),
+        tableData: event.table_data ?? event.content
       }
     ]);
   }
@@ -855,5 +888,74 @@ export class ChatStateService {
     this.conversations.update((list) =>
       list.map((conversation) => (conversation.id === id ? nextConversation : conversation))
     );
+  }
+
+  private getErrorToastMessage(error?: unknown): string {
+    if (this.isPlainObject(error)) {
+      const directMessage = error['message'];
+      if (typeof directMessage === 'string' && directMessage.trim()) {
+        return this.extractMeaningfulErrorMessage(directMessage);
+      }
+
+      const nestedError = error['error'];
+      if (this.isPlainObject(nestedError)) {
+        const nestedMessage = nestedError['message'];
+        if (typeof nestedMessage === 'string' && nestedMessage.trim()) {
+          return this.extractMeaningfulErrorMessage(nestedMessage);
+        }
+      }
+    }
+
+    return 'Some error occurred.';
+  }
+
+  private extractMeaningfulErrorMessage(message: string): string {
+    const trimmed = message.trim();
+    if (!trimmed) {
+      return 'Some error occurred.';
+    }
+
+    const parsedMessage = this.extractMessageFromJsonBlob(trimmed);
+    if (parsedMessage) {
+      return parsedMessage;
+    }
+
+    if (!trimmed.includes('\n') && trimmed.length <= 180 && !trimmed.includes('{"statusCode"')) {
+      return trimmed;
+    }
+
+    return 'Some error occurred.';
+  }
+
+  private extractMessageFromJsonBlob(input: string): string | null {
+    const firstBrace = input.indexOf('{');
+    const lastBrace = input.lastIndexOf('}');
+    if (firstBrace === -1 || lastBrace <= firstBrace) {
+      return null;
+    }
+
+    try {
+      const parsed = JSON.parse(input.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
+      const directMessage = parsed['message'];
+      if (typeof directMessage === 'string' && directMessage.trim()) {
+        return directMessage.trim();
+      }
+
+      const nestedError = parsed['error'];
+      if (this.isPlainObject(nestedError)) {
+        const nestedMessage = nestedError['message'];
+        if (typeof nestedMessage === 'string' && nestedMessage.trim()) {
+          return nestedMessage.trim();
+        }
+      }
+    } catch {
+      return null;
+    }
+
+    return null;
+  }
+
+  private isPlainObject(value: unknown): value is Record<string, unknown> {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
   }
 }

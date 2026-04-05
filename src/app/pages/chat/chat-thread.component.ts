@@ -94,6 +94,7 @@ export class ChatThreadComponent {
     this.streamingMessages().some((message) =>
       message.role === 'step_update' ||
       message.role === 'chart' ||
+      message.role === 'table' ||
       (message.role === 'assistant' && !!message.content.trim())
     )
   );

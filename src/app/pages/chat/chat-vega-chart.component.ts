@@ -1,7 +1,19 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnChanges, OnDestroy, ViewChild, input, signal } from '@angular/core';
 import { NgIf } from '@angular/common';
 import { Expand, LucideAngularModule, X } from 'lucide-angular';
-import embed, { VisualizationSpec } from 'vega-embed';
+import { VisualizationSpec } from 'vega-embed';
+
+interface ChartViewportProfile {
+  isMobile: boolean;
+  isTablet: boolean;
+  isTightMobile: boolean;
+  widthFactor: number;
+  minWidth: number;
+  maxWidth: number;
+  minHeight: number;
+  maxHeight: number;
+  bottomLegendInlineWidth: number;
+}
 
 @Component({
   standalone: true,
@@ -9,7 +21,7 @@ import embed, { VisualizationSpec } from 'vega-embed';
   imports: [NgIf, LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div *ngIf="!error()" class="overflow-hidden rounded-2xl border border-[var(--border)] bg-white/70 p-3">
+    <div *ngIf="!error()" class="rounded-2xl border border-[var(--border)] bg-white/70 p-3">
       <div class="mb-2 flex items-center justify-end">
         <button
           type="button"
@@ -23,12 +35,21 @@ import embed, { VisualizationSpec } from 'vega-embed';
       </div>
 
       <div class="w-full overflow-x-auto">
-        <div #chartHost class="inline-block min-h-[180px]"></div>
+        <div class="relative inline-block w-max pt-6">
+          <div
+            *ngIf="inlineYAxisTitle()"
+            class="pointer-events-none absolute top-0 text-[11px] font-semibold text-slate-500"
+            [style.left.px]="inlineYAxisTitleOffset()"
+          >
+            {{ inlineYAxisTitle() }}
+          </div>
+          <div #chartHost class="block min-h-[180px]"></div>
+        </div>
       </div>
     </div>
 
     <div *ngIf="expanded()" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" (click)="closeExpanded()">
-      <div class="w-full max-w-[min(96vw,1400px)] rounded-3xl border border-[var(--border)] bg-white p-4 shadow-2xl" (click)="$event.stopPropagation()">
+      <div class="w-full max-w-[min(94vw,1280px)] rounded-3xl border border-[var(--border)] bg-white p-4 shadow-2xl" (click)="$event.stopPropagation()">
         <div class="mb-3 flex items-center justify-between gap-3">
           <div class="text-sm font-semibold text-[var(--foreground)]">Chart</div>
           <button
@@ -41,8 +62,17 @@ import embed, { VisualizationSpec } from 'vega-embed';
             <lucide-icon [img]="closeIcon" [size]="16" />
           </button>
         </div>
-        <div class="max-h-[78vh] w-full overflow-auto">
-          <div #fullscreenChartHost class="inline-block min-h-[420px]"></div>
+        <div class="max-h-[68vh] w-full overflow-auto">
+          <div class="relative inline-block w-max pt-7">
+            <div
+              *ngIf="fullscreenYAxisTitle()"
+              class="pointer-events-none absolute top-0 text-xs font-semibold text-slate-500"
+              [style.left.px]="fullscreenYAxisTitleOffset()"
+            >
+              {{ fullscreenYAxisTitle() }}
+            </div>
+            <div #fullscreenChartHost class="block min-h-[280px]"></div>
+          </div>
         </div>
         <div *ngIf="error()" class="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           This chart couldn’t be rendered from the response data.
@@ -61,16 +91,53 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
   private lastInlineContainerWidth = 0;
   private lastInlineRenderedWidth: string | null = null;
   private resizeDebounceTimer: ReturnType<typeof window.setTimeout> | null = null;
-  private inlineFinalize?: () => void;
-  private fullscreenFinalize?: () => void;
   readonly error = signal(false);
   readonly expanded = signal(false);
+  readonly inlineYAxisTitle = signal<string | null>(null);
+  readonly inlineYAxisTitleOffset = signal(0);
+  readonly fullscreenYAxisTitle = signal<string | null>(null);
+  readonly fullscreenYAxisTitleOffset = signal(0);
   readonly expandIcon = Expand;
   readonly closeIcon = X;
+  private readonly viewportProfiles = {
+    mobile: {
+      isMobile: true,
+      isTablet: false,
+      isTightMobile: true,
+      widthFactor: 1,
+      minWidth: 560,
+      maxWidth: 900,
+      minHeight: 320,
+      maxHeight: 700,
+      bottomLegendInlineWidth: 900
+    },
+    tablet: {
+      isMobile: false,
+      isTablet: true,
+      isTightMobile: false,
+      widthFactor: 0.96,
+      minWidth: 760,
+      maxWidth: 1320,
+      minHeight: 280,
+      maxHeight: 620,
+      bottomLegendInlineWidth: 900
+    },
+    desktop: {
+      isMobile: false,
+      isTablet: false,
+      isTightMobile: false,
+      widthFactor: 0.92,
+      minWidth: 840,
+      maxWidth: 1560,
+      minHeight: 260,
+      maxHeight: 680,
+      bottomLegendInlineWidth: 720
+    }
+  } as const;
 
   ngAfterViewInit(): void {
     const host = this.chartHost?.nativeElement;
-    const observedElement = host?.parentElement ?? host;
+    const observedElement = this.getInlineViewportElement(host);
     if (observedElement && typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
         const width = observedElement.clientWidth || 0;
@@ -145,43 +212,63 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
     }
 
     const isInlineHost = host === this.chartHost?.nativeElement;
-    const containerWidth = host.parentElement?.clientWidth || host.clientWidth || 0;
+    const isFullscreenHost = host === this.fullscreenChartHost?.nativeElement;
+    const containerWidth = this.getViewportWidth(host);
     if (containerWidth === 0) {
       return;
     }
 
+    if (isInlineHost) {
+      this.lastInlineContainerWidth = containerWidth;
+    }
+
     try {
-      this.cleanupEmbeddedChart(host);
-      const responsiveSpec = this.makeResponsiveSpec(spec, containerWidth, host === this.fullscreenChartHost?.nativeElement);
+      const responsiveSpec = this.makeResponsiveSpec(spec, containerWidth, isFullscreenHost);
+      this.updateYAxisTitleLayout(spec, containerWidth, isFullscreenHost);
       const resolvedSpec = responsiveSpec as Record<string, unknown>;
       if (typeof resolvedSpec['width'] === 'number') {
         const nextWidth = `${resolvedSpec['width']}px`;
         if (this.lastInlineRenderedWidth !== nextWidth || host.style.width !== nextWidth) {
           host.style.width = nextWidth;
-          host.style.minWidth = nextWidth;
-          if (host === this.chartHost?.nativeElement) {
+          host.style.minWidth = '';
+          if (isInlineHost) {
             this.lastInlineRenderedWidth = nextWidth;
           }
         }
       } else {
-        if (this.lastInlineRenderedWidth !== '100%' || host.style.width !== '100%') {
-          host.style.width = '100%';
-          host.style.minWidth = '100%';
-          if (host === this.chartHost?.nativeElement) {
-            this.lastInlineRenderedWidth = '100%';
+        if (this.lastInlineRenderedWidth !== 'auto' || host.style.width !== '') {
+          host.style.width = '';
+          host.style.minWidth = '';
+          if (isInlineHost) {
+            this.lastInlineRenderedWidth = 'auto';
           }
         }
       }
-      host.innerHTML = '';
-      const result = await embed(host, responsiveSpec, {
-        actions: false,
-        renderer: 'svg'
-      });
-      this.setFinalizeForHost(host, result.finalize);
+      const svgMarkup = await this.renderSpecToSvg(responsiveSpec);
+      host.innerHTML = svgMarkup;
       this.error.set(false);
     } catch {
+      this.cleanupEmbeddedChart(host);
       this.error.set(true);
     }
+  }
+
+  private getViewportWidth(host: HTMLDivElement): number {
+    const viewport =
+      host.parentElement?.parentElement instanceof HTMLDivElement
+        ? host.parentElement.parentElement
+        : host.parentElement;
+
+    return viewport?.clientWidth || host.clientWidth || 0;
+  }
+
+  private getInlineViewportElement(host?: HTMLDivElement): HTMLDivElement | undefined {
+    const candidate = host?.parentElement?.parentElement;
+    return candidate instanceof HTMLDivElement
+      ? candidate
+      : host?.parentElement instanceof HTMLDivElement
+        ? host.parentElement
+        : host;
   }
 
   private makeResponsiveSpec(
@@ -194,251 +281,29 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
       width?: number | string;
       height?: number | string;
       autosize?: unknown;
-      padding?: number | { left?: number; right?: number; top?: number; bottom?: number };
-      encoding?: Record<string, unknown>;
-      layer?: Array<Record<string, unknown>>;
     };
 
     const originalWidth = typeof source['width'] === 'number' ? (source['width'] as number) : 600;
-    const originalPadding =
-      source['padding'] && typeof source['padding'] === 'object'
-        ? (source['padding'] as { left?: number; right?: number; top?: number; bottom?: number })
-        : null;
-    const originalLeftPadding = typeof originalPadding?.left === 'number' ? originalPadding.left : 0;
-    const originalRightPadding = typeof originalPadding?.right === 'number' ? originalPadding.right : 0;
-    const hasHeavyHorizontalPadding = originalLeftPadding + originalRightPadding > originalWidth * 0.28;
-    const legendPressure = this.getLegendPressure(source);
     const axisPressure = this.getAxisLabelPressure(source);
-    const quantitativeAxisPressure = this.getQuantitativeAxisPressure(source);
-    const scale = originalWidth > 0 ? Math.min(1, hostWidth / originalWidth) : 1;
-    const isTightMobile = !fullscreen && hostWidth > 0 && hostWidth < 480;
-    const shouldUseScrollableStage =
-      isTightMobile ||
-      originalWidth > hostWidth ||
-      hasHeavyHorizontalPadding ||
-      legendPressure.requiresExtraWidth;
+    const chartProfile = this.getChartProfile(source);
+    const categoryCount = Math.max(axisPressure.x.labelCount, axisPressure.y.labelCount);
+    const viewport = this.getViewportProfile(hostWidth);
 
-      const fullscreenExtraWidth = hasHeavyHorizontalPadding
-        ? originalLeftPadding + originalRightPadding
-        : 0;
-
-    const targetWidth = shouldUseScrollableStage
-      ? Math.max(
-          originalWidth,
-          fullscreen
-            ? Math.max(
-                920,
-                Math.round(hostWidth * 0.98),
-                hostWidth + legendPressure.extraWidth + fullscreenExtraWidth
-              )
-            : isTightMobile
-              ? 680
-              : Math.max(720, hostWidth, hostWidth + Math.round(legendPressure.extraWidth * 0.7))
-        )
-      : hostWidth;
-
-    if (shouldUseScrollableStage) {
-      next.width = targetWidth;
-      next.autosize = {
-        type: 'none',
-        contains: 'padding'
-      };
-    } else {
-      next.width = hostWidth;
+    if (typeof source['width'] !== 'number') {
+      next.width = Math.max(originalWidth, hostWidth);
       next.autosize = {
         type: 'none',
         contains: 'padding'
       };
     }
 
-    if (typeof source['height'] === 'number') {
-      const sourceHeight = source['height'] as number;
-      next.height = fullscreen
-        ? sourceHeight
-        : isTightMobile
-          ? Math.max(320, sourceHeight)
-          : Math.max(220, Math.round(sourceHeight * Math.max(scale, 0.72)));
-    }
-
-    if (next.padding && typeof next.padding === 'object') {
-      const original = next.padding;
-      const left = typeof original.left === 'number' ? original.left : 0;
-      const right = typeof original.right === 'number' ? original.right : 0;
-      const top = typeof original.top === 'number' ? original.top : 0;
-      const bottom = typeof original.bottom === 'number' ? original.bottom : 0;
-
-      next.padding = {
-        left: fullscreen
-          ? Math.min(left || 64, Math.max(72, Math.round(hostWidth * 0.18)))
-          : Math.min(Math.round(left * Math.max(scale, 0.55)), Math.max(24, Math.round(hostWidth * 0.22))),
-        right: fullscreen
-          ? Math.min(Math.max(right || 48, Math.round(legendPressure.extraWidth * 0.7)), Math.max(96, Math.round(hostWidth * 0.18)))
-          : Math.min(Math.round(right * Math.max(scale, 0.55)), Math.max(24, Math.round(hostWidth * 0.16))),
-        top,
-        bottom
-      };
-
-      const adjustedPadding = next.padding as { left?: number; right?: number; top?: number; bottom?: number };
-      if (axisPressure.x.needsExtraSpace) {
-        const plotWidth = targetWidth - ((adjustedPadding.left ?? 0) + (adjustedPadding.right ?? 0));
-        const spacePerLabel = axisPressure.x.labelCount > 0 ? plotWidth / axisPressure.x.labelCount : plotWidth;
-        const labelPixelWidth = axisPressure.x.maxLabelLength * 8;
-        const willAngle = spacePerLabel < labelPixelWidth * 1.2;
-        adjustedPadding.bottom = Math.max(
-          adjustedPadding.bottom ?? 0,
-          willAngle
-            ? 60 + Math.round(axisPressure.x.maxLabelLength * 4.5)
-            : 42 + Math.max(0, axisPressure.x.maxLineCount - 1) * 16
-        );
-      }
-
-      if (axisPressure.y.needsExtraSpace) {
-        adjustedPadding.left = Math.max(
-          adjustedPadding.left ?? 0,
-          Math.min(260, 56 + Math.round(axisPressure.y.maxLabelLength * 5.5))
-        );
-      }
-
-      if (quantitativeAxisPressure.y.needsExtraSpace) {
-        adjustedPadding.left = Math.max(
-          adjustedPadding.left ?? 0,
-          Math.min(220, 48 + quantitativeAxisPressure.y.maxTickLength * 9)
-        );
-      }
-
-      if (quantitativeAxisPressure.x.needsExtraSpace) {
-        adjustedPadding.bottom = Math.max(
-          adjustedPadding.bottom ?? 0,
-          52
-        );
-      }
-
-      adjustedPadding.top = Math.max(adjustedPadding.top ?? 0, fullscreen ? 28 : 22);
-    }
-
-    const normalizeAxisLabels = (encoding?: Record<string, unknown>): void => {
-      if (!encoding) {
-        return;
-      }
-
-      const x = encoding['x'];
-      if (x && typeof x === 'object' && axisPressure.x.needsExtraSpace) {
-        const xRecord = x as Record<string, unknown>;
-        const axis = xRecord['axis'];
-        const plotWidth = targetWidth - (originalLeftPadding + originalRightPadding);
-        const spacePerLabel = axisPressure.x.labelCount > 0 ? plotWidth / axisPressure.x.labelCount : plotWidth;
-        const labelPixelWidth = axisPressure.x.maxLabelLength * 8;
-        const needsAngle = spacePerLabel < labelPixelWidth * 1.2;
-        xRecord['axis'] = {
-          ...(axis && typeof axis === 'object' ? (axis as Record<string, unknown>) : {}),
-          labelAngle: needsAngle ? -45 : 0,
-          labelAlign: needsAngle ? 'right' : undefined,
-          labelLimit: Math.max(120, Math.min(220, axisPressure.x.maxLabelLength * 10)),
-          labelLineHeight: 14,
-          labelPadding: 10
-        };
-      }
-
-      const y = encoding['y'];
-      if (y && typeof y === 'object' && axisPressure.y.needsExtraSpace) {
-        const yRecord = y as Record<string, unknown>;
-        const axis = yRecord['axis'];
-        yRecord['axis'] = {
-          ...(axis && typeof axis === 'object' ? (axis as Record<string, unknown>) : {}),
-          labelLimit: Math.max(180, Math.min(320, axisPressure.y.maxLabelLength * 9)),
-          labelLineHeight: 14,
-          labelPadding: 8
-        };
-      }
-
-      if (y && typeof y === 'object' && quantitativeAxisPressure.y.needsExtraSpace) {
-        const yRecord = y as Record<string, unknown>;
-        const axis = yRecord['axis'];
-        yRecord['axis'] = {
-          ...(axis && typeof axis === 'object' ? (axis as Record<string, unknown>) : {}),
-          labelLimit: Math.max(120, quantitativeAxisPressure.y.maxTickLength * 11),
-          labelPadding: 10,
-          tickCount: 6
-        };
-      }
-
-      if (x && typeof x === 'object' && quantitativeAxisPressure.x.needsExtraSpace) {
-        const xRecord = x as Record<string, unknown>;
-        const axis = xRecord['axis'];
-        xRecord['axis'] = {
-          ...(axis && typeof axis === 'object' ? (axis as Record<string, unknown>) : {}),
-          labelLimit: Math.max(120, quantitativeAxisPressure.x.maxTickLength * 10),
-          labelPadding: 10,
-          tickCount: 6
-        };
-      }
-    };
-
-    normalizeAxisLabels(next.encoding);
-    next.layer?.forEach((layer) => normalizeAxisLabels(layer['encoding'] as Record<string, unknown> | undefined));
-
-    if (fullscreen) {
-      const normalizeLegend = (encoding?: Record<string, unknown>): void => {
-        const color = encoding?.['color'];
-        if (!color || typeof color !== 'object') {
-          return;
-        }
-
-        const colorRecord = color as Record<string, unknown>;
-        if (colorRecord['legend'] && typeof colorRecord['legend'] === 'object') {
-          colorRecord['legend'] = {
-            ...(colorRecord['legend'] as Record<string, unknown>),
-            orient: 'right',
-            direction: 'vertical'
-          };
-        }
-      };
-
-      normalizeLegend(next.encoding);
-      next.layer?.forEach((layer) => normalizeLegend(layer['encoding'] as Record<string, unknown> | undefined));
-    }
-
-    if (!fullscreen && hostWidth < 720) {
-      const normalizeLegend = (encoding?: Record<string, unknown>): void => {
-        const color = encoding?.['color'];
-        if (!color || typeof color !== 'object') {
-          return;
-        }
-
-        const colorRecord = color as Record<string, unknown>;
-        if (colorRecord['legend'] && typeof colorRecord['legend'] === 'object') {
-          colorRecord['legend'] = {
-            ...(colorRecord['legend'] as Record<string, unknown>),
-            orient: 'bottom',
-            direction: 'horizontal'
-          };
-        }
-      };
-
-      normalizeLegend(next.encoding);
-      next.layer?.forEach((layer) => normalizeLegend(layer['encoding'] as Record<string, unknown> | undefined));
-    }
-
-    if (isTightMobile) {
-      const relaxLabels = (encoding?: Record<string, unknown>): void => {
-        const y = encoding?.['y'];
-        if (!y || typeof y !== 'object') {
-          return;
-        }
-
-        const yRecord = y as Record<string, unknown>;
-        const axis = yRecord['axis'];
-        if (axis && typeof axis === 'object') {
-          yRecord['axis'] = {
-            ...(axis as Record<string, unknown>),
-            labelLimit: 240,
-            labelFontSize: 11
-          };
-        }
-      };
-
-      relaxLabels(next.encoding);
-      next.layer?.forEach((layer) => relaxLabels(layer['encoding'] as Record<string, unknown> | undefined));
+    if (typeof source['height'] !== 'number') {
+      next.height = Math.max(
+        fullscreen ? viewport.minHeight : Math.max(220, Math.min(420, viewport.minHeight)),
+        categoryCount > 0
+          ? 140 + categoryCount * (chartProfile.isBarChart ? 12 : 8)
+          : fullscreen ? viewport.minHeight : 240
+      );
     }
 
     return next;
@@ -456,30 +321,9 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
     this.scheduleInlineRender();
   }
 
-  private setFinalizeForHost(host: HTMLDivElement, finalize?: (() => void) | undefined): void {
-    if (host === this.chartHost?.nativeElement) {
-      this.inlineFinalize = finalize;
-      return;
-    }
-
-    if (host === this.fullscreenChartHost?.nativeElement) {
-      this.fullscreenFinalize = finalize;
-    }
-  }
-
   private cleanupEmbeddedChart(host?: HTMLDivElement): void {
     if (!host) {
       return;
-    }
-
-    if (host === this.chartHost?.nativeElement && this.inlineFinalize) {
-      this.inlineFinalize();
-      this.inlineFinalize = undefined;
-    }
-
-    if (host === this.fullscreenChartHost?.nativeElement && this.fullscreenFinalize) {
-      this.fullscreenFinalize();
-      this.fullscreenFinalize = undefined;
     }
 
     host.innerHTML = '';
@@ -493,60 +337,6 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
     document
       .querySelectorAll('.vega-tooltip, #vg-tooltip-element')
       .forEach((element) => element.remove());
-  }
-
-  private getLegendPressure(spec: Record<string, unknown>): { requiresExtraWidth: boolean; extraWidth: number } {
-    const fieldNames: string[] = [];
-    let rightLegend = false;
-
-    const inspectEncoding = (encoding?: Record<string, unknown>): void => {
-      const color = encoding?.['color'];
-      if (!color || typeof color !== 'object') {
-        return;
-      }
-
-      const colorRecord = color as Record<string, unknown>;
-      const field = colorRecord['field'];
-      if (typeof field === 'string') {
-        fieldNames.push(field);
-      }
-
-      const legend = colorRecord['legend'];
-      if (legend && typeof legend === 'object') {
-        const orient = (legend as Record<string, unknown>)['orient'];
-        if (orient === 'right') {
-          rightLegend = true;
-        }
-      }
-    };
-
-    inspectEncoding(spec['encoding'] as Record<string, unknown> | undefined);
-    const layers = Array.isArray(spec['layer']) ? (spec['layer'] as Array<Record<string, unknown>>) : [];
-    layers.forEach((layer) => inspectEncoding(layer['encoding'] as Record<string, unknown> | undefined));
-
-    const dataValues = this.extractDataValues(spec);
-    const labels = new Set<string>();
-    for (const field of fieldNames) {
-      for (const row of dataValues) {
-        const value = row[field];
-        if (typeof value === 'string' && value.trim()) {
-          labels.add(value.trim());
-        }
-      }
-    }
-
-    const maxLabelLength = Array.from(labels).reduce((max, label) => Math.max(max, label.length), 0);
-    const labelCount = labels.size;
-    const requiresExtraWidth = rightLegend || maxLabelLength > 18 || labelCount > 5;
-    const extraWidth = Math.min(
-      420,
-      Math.max(
-        120,
-        Math.round(maxLabelLength * 7.5) + (labelCount > 8 ? 90 : 50)
-      )
-    );
-
-    return { requiresExtraWidth, extraWidth };
   }
 
   private getAxisLabelPressure(spec: Record<string, unknown>): {
@@ -671,6 +461,81 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
     };
   }
 
+  private updateYAxisTitleLayout(
+    spec: VisualizationSpec,
+    hostWidth: number,
+    fullscreen: boolean
+  ): void {
+    const title = this.extractAxisTitle(spec as Record<string, unknown>, 'y');
+    const axisPressure = this.getAxisLabelPressure(spec as Record<string, unknown>);
+    const quantitativeAxisPressure = this.getQuantitativeAxisPressure(spec as Record<string, unknown>);
+    const viewport = this.getViewportProfile(hostWidth);
+    const offset = axisPressure.y.needsExtraSpace
+      ? Math.min(
+          fullscreen ? (viewport.isMobile ? 136 : 300) : 320,
+          Math.max(
+            fullscreen ? (viewport.isMobile ? 42 : 96) : 140,
+            (fullscreen && viewport.isMobile ? 14 : 30) + Math.round(axisPressure.y.maxLabelLength * (fullscreen ? (viewport.isMobile ? 1.6 : 2.8) : 4.6))
+          )
+        )
+      : quantitativeAxisPressure.y.needsExtraSpace
+        ? Math.min(
+            fullscreen ? (viewport.isMobile ? 160 : 260) : 220,
+            Math.max(
+              fullscreen ? (viewport.isMobile ? 68 : 170) : 140,
+              (fullscreen && viewport.isMobile ? 20 : 56) + quantitativeAxisPressure.y.maxTickLength * (fullscreen ? (viewport.isMobile ? 7 : 11) : 10)
+            )
+          )
+        : Math.max(
+            fullscreen ? (viewport.isMobile ? 52 : 140) : 110,
+            Math.round(hostWidth * (fullscreen ? (viewport.isMobile ? 0.05 : 0.14) : 0.11))
+          );
+
+    if (fullscreen) {
+      this.fullscreenYAxisTitle.set(title);
+      this.fullscreenYAxisTitleOffset.set(offset);
+      return;
+    }
+
+    this.inlineYAxisTitle.set(title);
+    this.inlineYAxisTitleOffset.set(offset);
+  }
+
+  private extractAxisTitle(
+    spec: Record<string, unknown>,
+    axisKey: 'x' | 'y'
+  ): string | null {
+    const inspectEncoding = (encoding?: Record<string, unknown>): string | null => {
+      const axis = encoding?.[axisKey];
+      if (!axis || typeof axis !== 'object') {
+        return null;
+      }
+
+      const axisRecord = axis as Record<string, unknown>;
+      const explicitTitle = axisRecord['title'];
+      if (typeof explicitTitle === 'string' && explicitTitle.trim()) {
+        return explicitTitle.trim();
+      }
+
+      return null;
+    };
+
+    const own = inspectEncoding(spec['encoding'] as Record<string, unknown> | undefined);
+    if (own) {
+      return own;
+    }
+
+    const layers = Array.isArray(spec['layer']) ? (spec['layer'] as Array<Record<string, unknown>>) : [];
+    for (const layer of layers) {
+      const layered = inspectEncoding(layer['encoding'] as Record<string, unknown> | undefined);
+      if (layered) {
+        return layered;
+      }
+    }
+
+    return null;
+  }
+
   private extractDataValues(spec: Record<string, unknown>): Array<Record<string, unknown>> {
     const data = spec['data'];
     if (!data || typeof data !== 'object') {
@@ -683,5 +548,76 @@ export class ChatVegaChartComponent implements AfterViewInit, OnChanges, OnDestr
     }
 
     return values.filter((value): value is Record<string, unknown> => !!value && typeof value === 'object');
+  }
+
+  private getChartProfile(spec: Record<string, unknown>): {
+    isBarChart: boolean;
+    isPointChart: boolean;
+    prefersBottomLegend: boolean;
+  } {
+    const marks: string[] = [];
+    const collectMark = (node: Record<string, unknown>): void => {
+      const mark = node['mark'];
+      if (typeof mark === 'string') {
+        marks.push(mark);
+        return;
+      }
+      if (mark && typeof mark === 'object' && typeof (mark as Record<string, unknown>)['type'] === 'string') {
+        marks.push((mark as Record<string, unknown>)['type'] as string);
+      }
+    };
+
+    collectMark(spec);
+    const layers = Array.isArray(spec['layer']) ? (spec['layer'] as Array<Record<string, unknown>>) : [];
+    layers.forEach((layer) => collectMark(layer));
+
+    const isBarChart = marks.includes('bar');
+    const isPointChart = marks.includes('point') || marks.includes('circle') || marks.includes('line') || marks.includes('area');
+
+    return {
+      isBarChart,
+      isPointChart,
+      prefersBottomLegend: isPointChart
+    };
+  }
+
+  private getViewportProfile(hostWidth: number): ChartViewportProfile {
+    if (hostWidth < 640) {
+      return this.viewportProfiles.mobile;
+    }
+    if (hostWidth < 1024) {
+      return this.viewportProfiles.tablet;
+    }
+    return this.viewportProfiles.desktop;
+  }
+
+  private async renderSpecToSvg(spec: VisualizationSpec): Promise<string> {
+    const [vegaModule, vegaLiteModule] = await Promise.all([
+      import('vega'),
+      import('vega-lite')
+    ]);
+
+    const specRecord = spec as Record<string, unknown>;
+    const schema = String(specRecord['$schema'] ?? '');
+    const looksLikeVegaLite =
+      !schema ||
+      schema.includes('vega-lite') ||
+      'encoding' in specRecord ||
+      'mark' in specRecord ||
+      'layer' in specRecord;
+
+    const runtimeSpec = looksLikeVegaLite
+      ? vegaLiteModule.compile(spec as any).spec
+      : spec;
+
+    const view = new vegaModule.View(vegaModule.parse(runtimeSpec as any), {
+      renderer: 'none'
+    });
+
+    try {
+      return await view.toSVG();
+    } finally {
+      view.finalize();
+    }
   }
 }

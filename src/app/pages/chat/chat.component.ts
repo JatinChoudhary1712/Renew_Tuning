@@ -434,33 +434,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   }
 
   private async renderPdfAssistantGroup(group: MessageGroup, layout: PdfLayoutContext): Promise<void> {
-    const assistantContent = group.messages
-      .filter((message) => message.role === 'assistant')
-      .map((message) => message.content)
-      .join('');
-
-    if (assistantContent.trim()) {
-      const renderedHtml = await this.markdownRenderer.render(assistantContent);
-      const parser = new DOMParser();
-      const documentNode = parser.parseFromString(`<div class="markdown-body">${renderedHtml}</div>`, 'text/html');
-      const root = documentNode.body.firstElementChild;
-      if (root) {
-        Array.from(root.children).forEach((node) => {
-          this.renderPdfNode(node as HTMLElement, layout);
-        });
-      }
-    }
-
-    const chartMessages = group.messages.filter((message) => message.role === 'chart' && message.vegaLite?.length);
-    if (chartMessages.length) {
-      layout.cursorY += 12;
-      for (const chart of chartMessages) {
-        for (const spec of chart.vegaLite!) {
-          await this.renderPdfChart(spec, layout);
-          layout.cursorY += 16;
-        }
-      }
-    }
+    await this.renderPdfAssistantMessagesInOrder(group.messages, layout);
   }
 
   private async renderPdfConversation(conversation: Conversation, layout: PdfLayoutContext): Promise<void> {
@@ -538,13 +512,19 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       return;
     }
 
-    const assistantContent = group.messages
-      .filter((message) => message.role === 'assistant')
-      .map((message) => message.content)
-      .join('');
+    await this.renderPdfAssistantMessagesInOrder(group.messages, layout);
+  }
 
-    if (assistantContent.trim()) {
-      const renderedHtml = await this.markdownRenderer.render(assistantContent);
+  private async renderPdfAssistantMessagesInOrder(messages: Message[], layout: PdfLayoutContext): Promise<void> {
+    let assistantBuffer = '';
+
+    const flushAssistantBuffer = async (): Promise<void> => {
+      if (!assistantBuffer.trim()) {
+        assistantBuffer = '';
+        return;
+      }
+
+      const renderedHtml = await this.markdownRenderer.render(assistantBuffer);
       const parser = new DOMParser();
       const documentNode = parser.parseFromString(`<div class="markdown-body">${renderedHtml}</div>`, 'text/html');
       const root = documentNode.body.firstElementChild;
@@ -553,18 +533,33 @@ export class ChatComponent implements AfterViewChecked, OnInit {
           this.renderPdfNode(node as HTMLElement, layout);
         });
       }
-    }
 
-    const chartMessages = group.messages.filter((message) => message.role === 'chart' && message.vegaLite?.length);
-    if (chartMessages.length) {
-      layout.cursorY += 12;
-      for (const chart of chartMessages) {
-        for (const spec of chart.vegaLite!) {
+      assistantBuffer = '';
+    };
+
+    for (const message of messages) {
+      if (message.role === 'assistant') {
+        assistantBuffer += message.content;
+        continue;
+      }
+
+      if (message.role === 'chart' && message.vegaLite?.length) {
+        await flushAssistantBuffer();
+        layout.cursorY += 12;
+        for (const spec of message.vegaLite) {
           await this.renderPdfChart(spec, layout);
           layout.cursorY += 16;
         }
+        continue;
+      }
+
+      if (message.role === 'table') {
+        await flushAssistantBuffer();
+        this.renderPdfStructuredTable(message.tableData ?? message.content, layout);
       }
     }
+
+    await flushAssistantBuffer();
   }
 
   private renderPdfConversationDivider(layout: PdfLayoutContext): void {
@@ -733,6 +728,10 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       Array.from(row.children).map((cell) => this.extractNodeText(cell as HTMLElement).trim())
     );
 
+    this.renderPdfTableRows(rows, layout);
+  }
+
+  private renderPdfTableRows(rows: string[][], layout: PdfLayoutContext): void {
     if (!rows.length) {
       return;
     }
@@ -826,11 +825,209 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     pdf.setTextColor(35, 49, 41);
   }
 
+  private renderPdfStructuredTable(data: unknown, layout: PdfLayoutContext): void {
+    const rows = this.buildPdfTableRowsFromStructuredData(data);
+    if (!rows.length) {
+      return;
+    }
+
+    layout.cursorY += 10;
+    this.renderPdfTableRows(rows, layout);
+    layout.cursorY += 18;
+  }
+
+  private buildPdfTableRowsFromStructuredData(data: unknown): string[][] {
+    const normalized = this.normalizeStructuredTableRoot(data);
+    if (!normalized) {
+      return [];
+    }
+
+    if (!Array.isArray(normalized) && this.isPlainPdfObject(normalized['pl_detailed'])) {
+      return this.buildPdfStatementRows(normalized['pl_detailed']);
+    }
+
+    const records = Array.isArray(normalized) ? normalized : [normalized];
+    const objectRecords = records.filter((item): item is Record<string, unknown> => this.isPlainPdfObject(item));
+    if (!objectRecords.length) {
+      return [];
+    }
+
+    const labelKey = this.pickPdfTableLabelKey(objectRecords[0]);
+    const columnKeys = Array.from(
+      new Set(
+        objectRecords.flatMap((record) =>
+          Object.keys(record).filter((key) => key !== labelKey)
+        )
+      )
+    );
+
+    const header = [this.humanizePdfKey(labelKey), ...columnKeys.map((key) => this.humanizePdfKey(key))];
+    const rows = objectRecords.map((record) => [
+      this.formatPdfScalar(record[labelKey]),
+      ...columnKeys.map((key) => this.formatPdfScalar(record[key]))
+    ]);
+
+    return [header, ...rows];
+  }
+
+  private buildPdfStatementRows(input: Record<string, unknown>): string[][] {
+    const periods = this.extractPdfStatementPeriods(input);
+    if (!periods.length) {
+      return [];
+    }
+
+    const rows: string[][] = [['Line Item', ...periods]];
+
+    const walk = (value: unknown, depth: number): void => {
+      if (!this.isPlainPdfObject(value)) {
+        return;
+      }
+
+      for (const [key, raw] of Object.entries(value)) {
+        if (key === 'end_period') {
+          continue;
+        }
+
+        if (this.isPdfStatementValueRow(raw, periods)) {
+          rows.push([
+            `${'  '.repeat(depth)}${this.humanizePdfKey(key)}`,
+            ...periods.map((period) => this.formatPdfScalar((raw as Record<string, unknown>)[period]))
+          ]);
+          continue;
+        }
+
+        if (this.isPlainPdfObject(raw)) {
+          rows.push([this.humanizePdfKey(key), ...periods.map(() => '')]);
+          walk(raw, depth + 1);
+        }
+      }
+    };
+
+    walk(input, 0);
+    return rows;
+  }
+
+  private normalizeStructuredTableRoot(value: unknown): Record<string, unknown> | Record<string, unknown>[] | null {
+    if (value == null) {
+      return null;
+    }
+
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (!trimmed) {
+        return null;
+      }
+
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (this.isPlainPdfObject(parsed) || Array.isArray(parsed)) {
+          return parsed as Record<string, unknown> | Record<string, unknown>[];
+        }
+      } catch {
+        return [{ value: trimmed }];
+      }
+    }
+
+    if (this.isPlainPdfObject(value)) {
+      return value;
+    }
+
+    if (Array.isArray(value)) {
+      return value.filter((item): item is Record<string, unknown> => this.isPlainPdfObject(item));
+    }
+
+    return [{ value }];
+  }
+
+  private pickPdfTableLabelKey(record: Record<string, unknown>): string {
+    const preferred = ['label', 'name', 'title', 'entity', 'item'];
+    for (const key of preferred) {
+      if (key in record) {
+        return key;
+      }
+    }
+
+    return Object.keys(record)[0] ?? 'label';
+  }
+
+  private extractPdfStatementPeriods(input: Record<string, unknown>): string[] {
+    const found = new Set<string>();
+
+    const visit = (value: unknown): void => {
+      if (!this.isPlainPdfObject(value)) {
+        return;
+      }
+
+      for (const [key, child] of Object.entries(value)) {
+        if (key === 'end_period') {
+          continue;
+        }
+
+        if (this.isPlainPdfObject(child)) {
+          const keys = Object.keys(child);
+          if (keys.length && keys.every((entry) => !this.isPlainPdfObject(child[entry]))) {
+            keys.forEach((entry) => found.add(entry));
+          } else {
+            visit(child);
+          }
+        }
+      }
+    };
+
+    visit(input);
+    return Array.from(found);
+  }
+
+  private isPdfStatementValueRow(value: unknown, periods: string[]): value is Record<string, unknown> {
+    return this.isPlainPdfObject(value) && periods.some((period) => period in value);
+  }
+
+  private humanizePdfKey(value: string): string {
+    return value
+      .replace(/_/g, ' ')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/\b\w/g, (match) => match.toUpperCase());
+  }
+
+  private formatPdfScalar(value: unknown): string {
+    if (value == null || value === '') {
+      return '';
+    }
+
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return Math.abs(value) >= 1000 ? value.toLocaleString('en-US') : `${value}`;
+    }
+
+    if (typeof value === 'boolean') {
+      return value ? 'Yes' : 'No';
+    }
+
+    if (Array.isArray(value)) {
+      return value.map((entry) => this.formatPdfScalar(entry)).join(', ');
+    }
+
+    if (this.isPlainPdfObject(value)) {
+      try {
+        return JSON.stringify(value);
+      } catch {
+        return '[Object]';
+      }
+    }
+
+    return String(value);
+  }
+
+  private isPlainPdfObject(value: unknown): value is Record<string, unknown> {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+
   private async renderPdfChart(spec: Record<string, unknown>, layout: PdfLayoutContext): Promise<void> {
     const chartCanvas = await this.renderChartToCanvas(spec);
     const usableWidth = layout.pageWidth - layout.marginX * 2;
     const chartRatio = chartCanvas.height / chartCanvas.width || 0.66;
-    const renderWidth = Math.min(usableWidth, usableWidth * 0.85);
+    const renderWidth = usableWidth;
     const renderHeight = renderWidth * chartRatio;
 
     const spaceLeft = layout.pageHeight - layout.marginY - layout.cursorY;
@@ -840,7 +1037,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     }
 
     const imageData = chartCanvas.toDataURL('image/png');
-    const offsetX = layout.marginX + (usableWidth - renderWidth) / 2;
+    const offsetX = layout.marginX;
     layout.pdf.addImage(imageData, 'PNG', offsetX, layout.cursorY, renderWidth, renderHeight, undefined, 'FAST');
     layout.cursorY += renderHeight + 8;
   }
@@ -1051,7 +1248,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       renderer: 'canvas'
     });
 
-    return view.toCanvas(2);
+    return view.toCanvas(3);
   }
 
   private async ensurePdfFonts(pdf: jsPDF): Promise<void> {
@@ -1134,12 +1331,22 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   }
 
   private getPdfFailureMessage(error: unknown): string {
-    const detail =
-      error instanceof Error && error.message.trim()
-        ? error.message.trim()
-        : 'Failed to download PDF.';
+    if (this.isPlainErrorPayload(error)) {
+      const directMessage = error['message'];
+      if (typeof directMessage === 'string' && directMessage.trim()) {
+        return this.extractMeaningfulErrorMessage(directMessage);
+      }
 
-    return `Failed to download PDF. ${detail}`;
+      const nestedError = error['error'];
+      if (this.isPlainErrorPayload(nestedError)) {
+        const nestedMessage = nestedError['message'];
+        if (typeof nestedMessage === 'string' && nestedMessage.trim()) {
+          return this.extractMeaningfulErrorMessage(nestedMessage);
+        }
+      }
+    }
+
+    return 'Some error occurred.';
   }
 
   private buildAssistantPdfFileName(time: Date): string {
@@ -1156,6 +1363,56 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       .slice(0, 48) || 'chat';
 
     return `renew-chat-${slug}-${stamp}.pdf`;
+  }
+
+  private isPlainErrorPayload(value: unknown): value is Record<string, unknown> {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  private extractMeaningfulErrorMessage(message: string): string {
+    const trimmed = message.trim();
+    if (!trimmed) {
+      return 'Some error occurred.';
+    }
+
+    const parsedMessage = this.extractMessageFromJsonBlob(trimmed);
+    if (parsedMessage) {
+      return parsedMessage;
+    }
+
+    if (!trimmed.includes('\n') && trimmed.length <= 180 && !trimmed.includes('{"statusCode"')) {
+      return trimmed;
+    }
+
+    return 'Some error occurred.';
+  }
+
+  private extractMessageFromJsonBlob(input: string): string | null {
+    const firstBrace = input.indexOf('{');
+    const lastBrace = input.lastIndexOf('}');
+    if (firstBrace === -1 || lastBrace <= firstBrace) {
+      return null;
+    }
+
+    try {
+      const parsed = JSON.parse(input.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
+      const directMessage = parsed['message'];
+      if (typeof directMessage === 'string' && directMessage.trim()) {
+        return directMessage.trim();
+      }
+
+      const nestedError = parsed['error'];
+      if (this.isPlainErrorPayload(nestedError)) {
+        const nestedMessage = nestedError['message'];
+        if (typeof nestedMessage === 'string' && nestedMessage.trim()) {
+          return nestedMessage.trim();
+        }
+      }
+    } catch {
+      return null;
+    }
+
+    return null;
   }
 
   // Selects a conversation from sidebar and closes mobile sidebar.
