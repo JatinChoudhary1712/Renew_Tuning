@@ -26,11 +26,17 @@ import { NgIf } from '@angular/common';
 
         <div class="profile relative">
           <button
-            class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--primary)] text-xs font-bold text-[var(--primary-foreground)]"
+            class="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-[var(--primary)] text-xs font-bold text-[var(--primary-foreground)]"
             type="button"
             (click)="profileToggle.emit()"
           >
-            {{ initials }}
+            <img
+              *ngIf="avatarUrl; else dashboardUserInitial"
+              [src]="avatarUrl"
+              [alt]="(name || 'User') + ' avatar'"
+              class="h-full w-full object-cover"
+            />
+            <ng-template #dashboardUserInitial>{{ initials }}</ng-template>
           </button>
 
           <div class="absolute right-0 top-10 z-50 w-40 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg" *ngIf="profileOpen">
@@ -60,6 +66,7 @@ import { NgIf } from '@angular/common';
 export class DashboardTopbarComponent {
   @Input({ required: true }) name = '';
   @Input({ required: true }) initials = '';
+  @Input() avatarUrl: string | null = null;
   @Input({ required: true }) profileOpen = false;
 
   @Output() readonly menuClick = new EventEmitter<void>();

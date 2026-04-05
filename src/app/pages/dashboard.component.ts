@@ -1,5 +1,6 @@
 import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
 import { AppStateService } from '../shared/app-state.service';
+import { DashboardEditUserModalComponent, DashboardEditUserPayload } from './dashboard/dashboard-edit-user-modal.component';
 import { DashboardSidebarComponent } from './dashboard/dashboard-sidebar.component';
 import { DashboardTopbarComponent } from './dashboard/dashboard-topbar.component';
 import { DashboardUsersSectionComponent } from './dashboard/dashboard-users-section.component';
@@ -8,6 +9,9 @@ import { NgIf, NgSwitch, NgSwitchCase, NgSwitchDefault } from '@angular/common';
 import { Router } from '@angular/router';
 import { UsersApiService } from '../shared/api/users-api.service';
 import { ApiUser } from '../shared/api/types';
+import { ChatToasterComponent } from './chat/chat-toaster.component';
+import { ToastMessage } from './chat/chat.models';
+import { resolveAvatarUrl } from '../shared/avatar.util';
 
 @Component({
   standalone: true,
@@ -20,9 +24,11 @@ import { ApiUser } from '../shared/api/types';
     NgSwitch,
     NgSwitchCase,
     NgSwitchDefault,
+    DashboardEditUserModalComponent,
     DashboardSidebarComponent,
     DashboardTopbarComponent,
-    DashboardUsersSectionComponent
+    DashboardUsersSectionComponent,
+    ChatToasterComponent
   ],
   template: `
     <div class="flex h-full overflow-hidden overscroll-none bg-[var(--background)] text-slate-900">
@@ -47,6 +53,7 @@ import { ApiUser } from '../shared/api/types';
           <app-dashboard-topbar
             [name]="profileName()"
             [initials]="profileInitials()"
+            [avatarUrl]="profileAvatar()"
             [profileOpen]="profileOpen()"
             (menuClick)="toggleSidebar()"
             (profileToggle)="toggleProfile()"
@@ -57,14 +64,6 @@ import { ApiUser } from '../shared/api/types';
           <main class="flex-1 overflow-y-auto overscroll-contain bg-[var(--background)] px-5 py-6 sm:px-8 sm:py-8">
             <div [ngSwitch]="activeNav()">
               <div *ngSwitchCase="'users'" class="mx-auto max-w-7xl">
-                <div *ngIf="usersError()" class="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                  {{ usersError() }}
-                </div>
-
-                <div *ngIf="usersNotice()" class="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-                  {{ usersNotice() }}
-                </div>
-
                 <div *ngIf="usersLoading()" class="rounded-[24px] border border-[var(--border)] bg-[var(--surface-strong)] px-6 py-16 text-center text-sm text-slate-400 shadow-[0_10px_30px_rgba(15,23,42,0.04)]">
                   Loading users...
                 </div>
@@ -82,6 +81,7 @@ import { ApiUser } from '../shared/api/types';
                   [pageSize]="pageSize()"
                   (searchTermChange)="updateSearchTerm($event)"
                   (export)="exportUsers()"
+                  (edit)="openEditUser($event)"
                   (verify)="verifyUser($event)"
                   (remove)="removeUser($event)"
                   (previousPage)="previousPage()"
@@ -101,6 +101,17 @@ import { ApiUser } from '../shared/api/types';
         </section>
       </div>
 
+      <app-dashboard-edit-user-modal
+        *ngIf="editingUser()"
+        [user]="editingUser()!"
+        [saving]="updatingUser()"
+        [disableRoleChange]="isEditingCurrentUser()"
+        (cancel)="closeEditUser()"
+        (save)="saveEditedUser($event)"
+      />
+
+      <app-chat-toaster [toasts]="toasts()" />
+
     </div>
   `
 })
@@ -117,8 +128,9 @@ export class DashboardComponent implements OnInit {
   readonly profileOpen = signal(false);
   readonly users = signal<DashboardUserRecord[]>([]);
   readonly usersLoading = signal(false);
-  readonly usersError = signal('');
-  readonly usersNotice = signal('');
+  readonly toasts = signal<ToastMessage[]>([]);
+  readonly editingUser = signal<DashboardUserRecord | null>(null);
+  readonly updatingUser = signal(false);
   readonly currentPage = signal(1);
   readonly pageSize = signal(10);
 
@@ -176,6 +188,10 @@ export class DashboardComponent implements OnInit {
       .join('') || 'A';
   }
 
+  profileAvatar(): string | null {
+    return resolveAvatarUrl(this.currentUser()?.avatar);
+  }
+
   @HostListener('document:click', ['$event'])
   handleClick(event: Event): void {
     const target = event.target as HTMLElement;
@@ -222,6 +238,12 @@ export class DashboardComponent implements OnInit {
     this.currentPage.set(1);
   }
 
+  isEditingCurrentUser(): boolean {
+    const editing = this.editingUser();
+    const current = this.currentUser();
+    return !!editing && !!current && editing.email.toLowerCase() === current.email.toLowerCase();
+  }
+
   goToChat(): void {
     this.profileOpen.set(false);
     this.router.navigate(['/chat']);
@@ -261,8 +283,6 @@ export class DashboardComponent implements OnInit {
 
   loadUsers(): void {
     this.usersLoading.set(true);
-    this.usersError.set('');
-    this.usersNotice.set('');
 
     this.usersApi.listUsers().subscribe({
       next: (response) => {
@@ -273,14 +293,13 @@ export class DashboardComponent implements OnInit {
         this.usersLoading.set(false);
       },
       error: () => {
-        this.usersError.set('Unable to load users right now.');
+        this.showToast('error', 'Unable to load users right now.');
         this.usersLoading.set(false);
       }
     });
   }
 
   exportUsers(): void {
-    this.usersNotice.set('');
     this.usersApi.exportUsers().subscribe({
       next: (response) => {
         const header = ['Name', 'Email', 'Role', 'Joined'];
@@ -308,15 +327,12 @@ export class DashboardComponent implements OnInit {
         URL.revokeObjectURL(url);
       },
       error: () => {
-        this.usersError.set('Unable to export users right now.');
+        this.showToast('error', 'Unable to export users right now.');
       }
     });
   }
 
   verifyUser(id: string): void {
-    this.usersError.set('');
-    this.usersNotice.set('');
-
     const user = this.users().find((entry) => entry.id === id);
 
     this.usersApi.verifyUser(id).subscribe({
@@ -324,27 +340,75 @@ export class DashboardComponent implements OnInit {
         this.users.update((list) =>
           list.map((user) => (user.id === id ? { ...user, isVerified: true } : user))
         );
-        this.usersNotice.set(`Verified ${user?.email || 'the selected user'}.`);
+        this.showToast('success', `Verified ${user?.email || 'the selected user'}.`);
       },
       error: () => {
-        this.usersError.set('Unable to verify this user right now.');
+        this.showToast('error', 'Unable to verify this user right now.');
       }
     });
   }
 
   removeUser(id: string): void {
-    this.usersError.set('');
-    this.usersNotice.set('');
-
     this.usersApi.deleteUser(id).subscribe({
       next: () => {
         this.users.update((list) => list.filter((user) => user.id !== id));
         this.currentPage.update((page) => Math.min(page, this.totalPages()));
+        this.showToast('success', 'User deleted successfully.');
       },
       error: () => {
-        this.usersError.set('Unable to delete this user right now.');
+        this.showToast('error', 'Unable to delete this user right now.');
       }
     });
+  }
+
+  openEditUser(id: string): void {
+    this.editingUser.set(this.users().find((entry) => entry.id === id) ?? null);
+  }
+
+  closeEditUser(): void {
+    if (this.updatingUser()) {
+      return;
+    }
+
+    this.editingUser.set(null);
+  }
+
+  saveEditedUser(payload: DashboardEditUserPayload): void {
+    const editing = this.editingUser();
+    if (!editing) {
+      return;
+    }
+
+    this.updatingUser.set(true);
+
+    this.usersApi.updateUser(editing.id, payload).subscribe({
+      next: (response) => {
+        const updatedUser = this.mapAdminUser(response.data.user);
+        this.users.update((list) =>
+          list.map((user) => (user.id === editing.id ? updatedUser : user))
+        );
+        this.appState.syncUserFromApi(response.data.user);
+        this.showToast('success', `Updated ${updatedUser.name}.`);
+        this.updatingUser.set(false);
+        this.editingUser.set(null);
+      },
+      error: (error) => {
+        const message = typeof error?.error?.message === 'string' && error.error.message.trim()
+          ? error.error.message.trim()
+          : 'Unable to update this user right now.';
+        this.showToast('error', message);
+        this.updatingUser.set(false);
+      }
+    });
+  }
+
+  private showToast(kind: ToastMessage['kind'], text: string): void {
+    const id = `toast:${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    this.toasts.update((list) => [...list, { id, kind, text }]);
+
+    window.setTimeout(() => {
+      this.toasts.update((list) => list.filter((toast) => toast.id !== id));
+    }, 2800);
   }
 
   private mapAdminUser(user: ApiUser): DashboardUserRecord {
@@ -353,6 +417,8 @@ export class DashboardComponent implements OnInit {
       name: user.fullName || user.name || user.email.split('@')[0] || 'User',
       email: user.email,
       role: (user.role || 'User').toLowerCase() === 'admin' ? 'admin' : 'user',
+      mode: (user.mode || 'Free').toString().toLowerCase() === 'premium' ? 'premium' : 'free',
+      avatar: resolveAvatarUrl(user.avatar),
       isVerified: !!user.isVerified,
       createdAt: user.createdAt || new Date().toISOString(),
       updatedAt: user.updatedAt || user.createdAt || new Date().toISOString(),

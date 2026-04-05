@@ -5,6 +5,8 @@ export interface DashboardUserRecord {
   name: string;
   email: string;
   role: 'admin' | 'user';
+  mode: 'free' | 'premium';
+  avatar?: string | null;
   isVerified: boolean;
   createdAt: string;
   updatedAt: string;

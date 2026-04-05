@@ -25,6 +25,7 @@ import { ChatToasterComponent } from './chat-toaster.component';
 import { ChatToolsModalComponent } from './chat-tools-modal.component';
 import { ChatStateService } from './chat-state.service';
 import { Conversation, ConversationGroup, Message, MessageGroup, SidebarConversationGroup } from './chat.models';
+import { resolveAvatarUrl } from '../../shared/avatar.util';
 
 interface PdfLayoutContext {
   pdf: jsPDF;
@@ -153,6 +154,10 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     }
 
     return user.name.trim().charAt(0).toUpperCase() || 'U';
+  }
+
+  get userAvatarUrl(): string | null {
+    return resolveAvatarUrl(this.currentUser?.avatar);
   }
 
   get isAdmin(): boolean {

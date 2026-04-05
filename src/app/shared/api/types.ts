@@ -4,7 +4,11 @@ export interface ApiUser {
   email: string;
   fullName?: string;
   name?: string;
+  avatar?: {
+    url?: string | null;
+  } | string | null;
   role: 'Admin' | 'User' | 'admin' | 'user';
+  mode?: 'Free' | 'Premium' | 'free' | 'premium';
   isVerified?: boolean;
   verifiedAt?: string | null;
   isApproved?: boolean;
@@ -47,6 +51,19 @@ export interface VerifyUserRequest {
 }
 
 export type VerifyUserResponse = ApiResponse<Record<string, unknown>>;
+
+export interface UpdateUserRequest {
+  fullName?: string;
+  avatar?: {
+    url: string;
+  };
+  role?: 'Admin' | 'User';
+  mode?: 'Free' | 'Premium';
+}
+
+export type UpdateUserResponse = ApiResponse<{
+  user: ApiUser;
+}>;
 
 export interface ApiConversation {
   _id: string;

@@ -2,6 +2,7 @@ import { AfterViewInit, Component, HostListener, signal } from '@angular/core';
 import { NgIf } from '@angular/common';
 import { Router } from '@angular/router';
 import { AppStateService } from '../shared/app-state.service';
+import { resolveAvatarUrl } from '../shared/avatar.util';
 import {
   BarChart3,
   LucideAngularModule,
@@ -36,11 +37,17 @@ import {
           <div class="profile relative flex items-center" *ngIf="currentUser; else guestAction">
             <button
               type="button"
-              class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--primary)] text-sm font-bold text-[var(--primary-foreground)]"
+              class="inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-[var(--primary)] text-sm font-bold text-[var(--primary-foreground)]"
               (click)="toggleProfile()"
               aria-label="Open profile menu"
             >
-              {{ userInitial }}
+              <img
+                *ngIf="userAvatarUrl; else landingUserInitial"
+                [src]="userAvatarUrl"
+                [alt]="(currentUser?.name || 'User') + ' avatar'"
+                class="h-full w-full object-cover"
+              />
+              <ng-template #landingUserInitial>{{ userInitial }}</ng-template>
             </button>
 
             <div
@@ -239,6 +246,10 @@ export class LandingComponent implements AfterViewInit {
     }
 
     return user.name.trim().charAt(0).toUpperCase() || 'U';
+  }
+
+  get userAvatarUrl(): string | null {
+    return resolveAvatarUrl(this.currentUser?.avatar);
   }
 
   @HostListener('document:click', ['$event'])

@@ -7,6 +7,8 @@ import {
   AdminUsersListResponse,
   ApiUser,
   DeleteAdminUserResponse,
+  UpdateUserRequest,
+  UpdateUserResponse,
   VerifyUserResponse
 } from './types';
 import { AppStateService } from '../app-state.service';
@@ -51,24 +53,14 @@ export class UsersApiService {
     );
   }
 
-  updateApproval(userId: string, isApproved: boolean): Observable<ApiUser> {
-    return this.http.patch<ApiUser>(
-      `${this.baseUrl}${API_CONFIG.endpoints.users.updateApproval.replace(':id', userId)}`,
-      { isApproved }
-    );
-  }
-
-  updateRole(userId: string, role: ApiUser['role']): Observable<ApiUser> {
-    return this.http.patch<ApiUser>(
-      `${this.baseUrl}${API_CONFIG.endpoints.users.updateRole.replace(':id', userId)}`,
-      { role }
-    );
-  }
-
-  updateMonthlyLimit(userId: string, monthlyLimit: number): Observable<ApiUser> {
-    return this.http.patch<ApiUser>(
-      `${this.baseUrl}${API_CONFIG.endpoints.users.updateLimit.replace(':id', userId)}`,
-      { monthlyLimit }
+  updateUser(userId: string, payload: UpdateUserRequest): Observable<UpdateUserResponse> {
+    return this.http.patch<UpdateUserResponse>(
+      `${this.baseUrl}${API_CONFIG.endpoints.auth.updateUser}`,
+      payload,
+      {
+        headers: this.authHeaders().set('Content-Type', 'application/json'),
+        params: { userId }
+      }
     );
   }
 

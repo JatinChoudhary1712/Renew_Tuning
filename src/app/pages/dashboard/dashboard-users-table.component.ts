@@ -35,6 +35,13 @@ import { DashboardUserRecord } from './dashboard.models';
             </div>
             <div class="flex items-center gap-2">
               <button
+                class="inline-flex items-center rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
+                (click)="edit.emit(user.id)"
+                type="button"
+              >
+                Edit
+              </button>
+              <button
                 class="inline-flex items-center rounded-lg px-2.5 py-1.5 text-sm font-medium transition"
                 [ngClass]="user.isVerified
                   ? 'cursor-not-allowed border border-emerald-200 bg-emerald-50 text-emerald-700 opacity-80'
@@ -121,6 +128,13 @@ import { DashboardUserRecord } from './dashboard.models';
               <td class="px-5 py-4">
                 <div class="flex items-center gap-2">
                   <button
+                    class="inline-flex items-center rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
+                    (click)="edit.emit(user.id)"
+                    type="button"
+                  >
+                    Edit
+                  </button>
+                  <button
                     class="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-red-50 hover:text-red-600"
                     (click)="remove.emit(user.id)"
                     type="button"
@@ -143,6 +157,7 @@ export class DashboardUsersTableComponent {
   @Input({ required: true }) users: DashboardUserRecord[] = [];
   @Input({ required: true }) formatJoinedDate!: (user: DashboardUserRecord) => string;
 
+  @Output() readonly edit = new EventEmitter<string>();
   @Output() readonly verify = new EventEmitter<string>();
   @Output() readonly remove = new EventEmitter<string>();
 
