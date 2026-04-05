@@ -2,219 +2,203 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Input,
   OnChanges,
-  ViewChild,
+  QueryList,
+  ViewChildren,
   inject,
   output,
   signal
 } from '@angular/core';
-import { NgIf } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NgFor, NgIf } from '@angular/common';
 import { MarkdownRendererService } from './markdown-renderer.service';
+import { MarkdownTableComponent } from './markdown-table.component';
 import hljs from 'highlight.js';
+import { Subject, debounceTime } from 'rxjs';
+
+interface MarkdownSegment {
+  id: string;
+  kind: 'html' | 'table';
+  html: string;
+}
 
 @Component({
   standalone: true,
   selector: 'app-markdown-renderer',
-  imports: [NgIf],
+  imports: [NgFor, NgIf, MarkdownTableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div
-      #contentHost
-      class="markdown-body"
-      [innerHTML]="renderedHtml()"
-      (pointerdown)="onTableInteraction($event)"
-      (wheel)="onTableInteraction($event)"
-      (touchstart)="onTableInteraction($event)"
-    ></div>
+    <ng-container *ngFor="let segment of renderedSegments(); trackBy: trackSegment">
+      <div
+        *ngIf="segment.kind === 'html'"
+        #htmlHost
+        class="markdown-body"
+        [innerHTML]="segment.html"
+      ></div>
+      <app-markdown-table
+        *ngIf="segment.kind === 'table'"
+        [html]="segment.html"
+        (interacted)="tableInteracted.emit()"
+      />
+    </ng-container>
   `
 })
 export class MarkdownRendererComponent implements OnChanges, AfterViewInit {
-  @ViewChild('contentHost') private contentHost?: ElementRef<HTMLDivElement>;
+  @ViewChildren('htmlHost') private htmlHosts?: QueryList<ElementRef<HTMLDivElement>>;
   @Input() content = '';
   readonly tableInteracted = output<void>();
 
+  private readonly destroyRef = inject(DestroyRef);
   private readonly markdown = inject(MarkdownRendererService);
+  private readonly renderQueue = new Subject<string>();
   private renderRequestId = 0;
-  private pendingHtml: string | null = null;
-  private tableInteractionUntil = 0;
-  private tableInteractionTimer: ReturnType<typeof window.setTimeout> | null = null;
-  readonly renderedHtml = signal('');
+  readonly renderedSegments = signal<MarkdownSegment[]>([]);
+
+  constructor() {
+    this.renderQueue
+      .pipe(debounceTime(80), takeUntilDestroyed(this.destroyRef))
+      .subscribe((content) => {
+        void this.renderContent(content);
+      });
+  }
 
   ngOnChanges(): void {
-    void this.renderContent();
+    this.renderQueue.next(this.content);
   }
 
   ngAfterViewInit(): void {
     this.enhanceCodeBlocks();
   }
 
-  private async renderContent(): Promise<void> {
+  private async renderContent(content: string): Promise<void> {
     const requestId = ++this.renderRequestId;
-    const previousTableScroll = this.captureTableScrollState();
-    const html = this.wrapScrollableTables(await this.markdown.render(this.content));
+    const html = await this.markdown.render(content);
     if (requestId !== this.renderRequestId) {
       return;
     }
 
-    this.commitRenderedHtml(html, previousTableScroll);
-  }
-
-  private enhanceCodeBlocks(): void {
-    const host = this.contentHost?.nativeElement;
-    if (!host) {
-      return;
-    }
-
-    const codeBlocks = host.querySelectorAll('pre code');
-    codeBlocks.forEach((codeBlock) => {
-      const codeElement = codeBlock as HTMLElement;
-      hljs.highlightElement(codeElement);
-
-      const pre = codeElement.parentElement;
-      if (!pre || pre.dataset['enhanced'] === 'true') {
-        return;
-      }
-
-      pre.dataset['enhanced'] = 'true';
-      pre.classList.add(
-        'relative',
-        'mb-4',
-        'overflow-x-auto',
-        'rounded-xl',
-        'border',
-        'border-[var(--border)]',
-        'bg-slate-950',
-        'p-4'
-      );
-
-      codeElement.classList.add('text-sm');
-
-      const copyButton = document.createElement('button');
-      copyButton.type = 'button';
-      copyButton.textContent = 'Copy';
-      copyButton.className =
-        'absolute right-3 top-3 rounded-md bg-white/10 px-2 py-1 text-xs font-medium text-white transition hover:bg-white/20';
-      copyButton.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(codeElement.innerText);
-          copyButton.textContent = 'Copied';
-          window.setTimeout(() => {
-            copyButton.textContent = 'Copy';
-          }, 1800);
-        } catch {
-          copyButton.textContent = 'Failed';
-          window.setTimeout(() => {
-            copyButton.textContent = 'Copy';
-          }, 1800);
-        }
-      });
-
-      pre.appendChild(copyButton);
-    });
-  }
-
-  onTableInteraction(event: Event): void {
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('[data-markdown-table-scroll]')) {
-      this.extendTableInteractionWindow();
-      this.tableInteracted.emit();
-    }
-  }
-
-  private extendTableInteractionWindow(): void {
-    this.tableInteractionUntil = Date.now() + 320;
-    if (this.tableInteractionTimer) {
-      window.clearTimeout(this.tableInteractionTimer);
-    }
-
-    this.tableInteractionTimer = window.setTimeout(() => {
-      this.tableInteractionTimer = null;
-      if (this.pendingHtml !== null) {
-        const previousTableScroll = this.captureTableScrollState();
-        const pending = this.pendingHtml;
-        this.pendingHtml = null;
-        this.commitRenderedHtml(pending, previousTableScroll);
-      }
-    }, 340);
-  }
-
-  private commitRenderedHtml(
-    html: string,
-    previousTableScroll: Array<{ key: string; left: number; top: number }>
-  ): void {
-    if (Date.now() < this.tableInteractionUntil) {
-      this.pendingHtml = html;
-      return;
-    }
-
-    this.pendingHtml = null;
-    this.renderedHtml.set(html);
-    queueMicrotask(() => {
-      this.restoreTableScrollState(previousTableScroll);
+    this.renderedSegments.set(this.splitRenderedHtml(html));
+    requestAnimationFrame(() => {
       this.enhanceCodeBlocks();
     });
   }
 
-  private captureTableScrollState(): Array<{ key: string; left: number; top: number }> {
-    const host = this.contentHost?.nativeElement;
-    if (!host) {
-      return [];
-    }
+  private enhanceCodeBlocks(): void {
+    for (const hostRef of this.htmlHosts?.toArray() ?? []) {
+      const host = hostRef.nativeElement;
+      const codeBlocks = host.querySelectorAll('pre code');
+      codeBlocks.forEach((codeBlock) => {
+        const codeElement = codeBlock as HTMLElement;
+        hljs.highlightElement(codeElement);
 
-    return Array.from(host.querySelectorAll<HTMLElement>('[data-markdown-table-scroll]')).map((wrapper) => ({
-      key: wrapper.dataset['tableKey'] ?? '',
-      left: wrapper.scrollLeft,
-      top: wrapper.scrollTop
-    }));
+        const pre = codeElement.parentElement;
+        if (!pre || pre.dataset['enhanced'] === 'true') {
+          return;
+        }
+
+        pre.dataset['enhanced'] = 'true';
+        pre.classList.add(
+          'relative',
+          'mb-4',
+          'overflow-x-auto',
+          'rounded-xl',
+          'border',
+          'border-[var(--border)]',
+          'bg-slate-950',
+          'p-4'
+        );
+
+        codeElement.classList.add('text-sm');
+
+        const copyButton = document.createElement('button');
+        copyButton.type = 'button';
+        copyButton.textContent = 'Copy';
+        copyButton.className =
+          'absolute right-3 top-3 rounded-md bg-white/10 px-2 py-1 text-xs font-medium text-white transition hover:bg-white/20';
+        copyButton.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(codeElement.innerText);
+            copyButton.textContent = 'Copied';
+            window.setTimeout(() => {
+              copyButton.textContent = 'Copy';
+            }, 1800);
+          } catch {
+            copyButton.textContent = 'Failed';
+            window.setTimeout(() => {
+              copyButton.textContent = 'Copy';
+            }, 1800);
+          }
+        });
+
+        pre.appendChild(copyButton);
+      });
+    }
   }
 
-  private restoreTableScrollState(state: Array<{ key: string; left: number; top: number }>): void {
-    const host = this.contentHost?.nativeElement;
-    if (!host || !state.length) {
-      return;
-    }
-
-    const wrappers = Array.from(host.querySelectorAll<HTMLElement>('[data-markdown-table-scroll]'));
-    wrappers.forEach((wrapper, index) => {
-      const key = wrapper.dataset['tableKey'] ?? '';
-      const exact = state.find((item) => item.key === key);
-      const fallback = state[index];
-      const next = exact ?? fallback;
-      if (!next) {
-        return;
-      }
-
-      wrapper.scrollLeft = next.left;
-      wrapper.scrollTop = next.top;
-    });
-  }
-
-  private wrapScrollableTables(html: string): string {
+  private splitRenderedHtml(html: string): MarkdownSegment[] {
     if (!html.includes('<table')) {
-      return html;
+      return html ? [{ id: 'html-0', kind: 'html', html }] : [];
     }
 
     const documentNode = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html');
     const root = documentNode.body.firstElementChild;
     if (!root) {
-      return html;
+      return html ? [{ id: 'html-0', kind: 'html', html }] : [];
     }
 
-    Array.from(root.querySelectorAll('table')).forEach((table, index) => {
-      if (table.parentElement?.matches('[data-markdown-table-scroll]')) {
+    const segments: MarkdownSegment[] = [];
+    let htmlBuffer = '';
+    let htmlIndex = 0;
+    let tableIndex = 0;
+
+    const flushHtmlBuffer = (): void => {
+      if (!htmlBuffer.trim()) {
+        htmlBuffer = '';
         return;
       }
 
-      const wrapper = documentNode.createElement('div');
-      wrapper.className = 'markdown-table-scroll';
-      wrapper.setAttribute('data-markdown-table-scroll', 'true');
-      wrapper.setAttribute('data-table-key', `${index}:${(table.textContent ?? '').slice(0, 64)}`);
-      table.parentNode?.insertBefore(wrapper, table);
-      wrapper.appendChild(table);
-    });
+      segments.push({
+        id: `html-${htmlIndex++}`,
+        kind: 'html',
+        html: htmlBuffer
+      });
+      htmlBuffer = '';
+    };
 
-    return root.innerHTML;
+    for (const node of Array.from(root.childNodes)) {
+      if (node.nodeType === Node.ELEMENT_NODE && (node as Element).tagName.toLowerCase() === 'table') {
+        flushHtmlBuffer();
+        segments.push({
+          id: `table-${tableIndex++}`,
+          kind: 'table',
+          html: (node as Element).outerHTML
+        });
+        continue;
+      }
+
+      htmlBuffer += this.serializeNode(node, documentNode);
+    }
+
+    flushHtmlBuffer();
+    return segments;
   }
+
+  private serializeNode(node: ChildNode, documentNode: Document): string {
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      return (node as Element).outerHTML;
+    }
+
+    if (node.nodeType === Node.TEXT_NODE) {
+      return node.textContent ?? '';
+    }
+
+    const container = documentNode.createElement('div');
+    container.appendChild(node.cloneNode(true));
+    return container.innerHTML;
+  }
+
+  trackSegment = (_index: number, segment: MarkdownSegment): string => segment.id;
 }

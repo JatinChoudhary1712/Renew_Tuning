@@ -79,8 +79,8 @@ export interface ApiConversationDetail {
 export interface ApiMessage {
   id: string;
   conversationId: string;
-  role: 'user' | 'assistant' | 'step_update' | 'tool' | 'chart';
-  content: string;
+  role: 'user' | 'assistant' | 'step_update' | 'tool' | 'chart' | 'table';
+  content: unknown;
   createdAt: string;
   name?: string;
   runId?: string;
@@ -93,6 +93,7 @@ export interface ApiMessage {
     run_id?: string;
   }>;
   vega_lite?: Record<string, unknown> | Record<string, unknown>[];
+  table_data?: unknown;
 }
 
 export interface SignInRequest {
@@ -142,8 +143,8 @@ export interface WorkflowReference {
 }
 
 export interface ConversationChatEntry {
-  role: 'user' | 'assistant' | 'chart';
-  content: string;
+  role: 'user' | 'assistant' | 'chart' | 'table';
+  content: unknown;
   files: unknown[];
   createdAt: string;
   id: string;
@@ -155,6 +156,7 @@ export interface ConversationChatEntry {
     run_id?: string;
   }>;
   vega_lite?: Record<string, unknown> | Record<string, unknown>[];
+  table_data?: unknown;
 }
 
 export interface UpdateConversationRequest {
@@ -204,7 +206,7 @@ export interface StreamMessageRequest {
   chat?: ConversationChatEntry[];
   workflow_name?: string;
   messages: Array<{
-    role: 'user' | 'assistant' | 'system' | 'step_update' | 'tool' | 'chart';
+    role: 'user' | 'assistant' | 'system' | 'step_update' | 'tool' | 'chart' | 'table';
     content: string;
   }>;
 }
@@ -216,7 +218,7 @@ export interface StreamChunk {
 }
 
 export interface StreamEventPayload {
-  role?: 'user' | 'assistant' | 'system' | 'step_update' | 'tool' | 'chart';
+  role?: 'user' | 'assistant' | 'system' | 'step_update' | 'tool' | 'chart' | 'table';
   content?: unknown;
   name?: string;
   run_id?: string;
@@ -227,6 +229,7 @@ export interface StreamEventPayload {
   goal?: string;
   status?: 'started' | 'completed' | 'failed';
   vega_lite?: Record<string, unknown> | Record<string, unknown>[];
+  table_data?: unknown;
 }
 
 export interface StreamCallbacks {
