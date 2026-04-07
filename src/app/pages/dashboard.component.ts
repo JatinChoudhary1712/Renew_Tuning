@@ -1,6 +1,7 @@
 import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
 import { AppStateService } from '../shared/app-state.service';
 import { DashboardEditUserModalComponent, DashboardEditUserPayload } from './dashboard/dashboard-edit-user-modal.component';
+import { DashboardManageQuotaModalComponent, DashboardQuotaPayload } from './dashboard/dashboard-manage-quota-modal.component';
 import { DashboardSidebarComponent } from './dashboard/dashboard-sidebar.component';
 import { DashboardTopbarComponent } from './dashboard/dashboard-topbar.component';
 import { DashboardUsersSectionComponent } from './dashboard/dashboard-users-section.component';
@@ -8,10 +9,12 @@ import { DashboardNav, DashboardUserRecord } from './dashboard/dashboard.models'
 import { NgIf, NgSwitch, NgSwitchCase, NgSwitchDefault } from '@angular/common';
 import { Router } from '@angular/router';
 import { UsersApiService } from '../shared/api/users-api.service';
-import { ApiUser } from '../shared/api/types';
+import { ApiQuota, ApiUser, UpdateUserRequest } from '../shared/api/types';
 import { ChatToasterComponent } from './chat/chat-toaster.component';
 import { ToastMessage } from './chat/chat.models';
 import { resolveAvatarUrl } from '../shared/avatar.util';
+import { QuotaApiService } from '../shared/api/quota-api.service';
+import { catchError, forkJoin, of } from 'rxjs';
 
 @Component({
   standalone: true,
@@ -25,6 +28,7 @@ import { resolveAvatarUrl } from '../shared/avatar.util';
     NgSwitchCase,
     NgSwitchDefault,
     DashboardEditUserModalComponent,
+    DashboardManageQuotaModalComponent,
     DashboardSidebarComponent,
     DashboardTopbarComponent,
     DashboardUsersSectionComponent,
@@ -82,6 +86,7 @@ import { resolveAvatarUrl } from '../shared/avatar.util';
                   (searchTermChange)="updateSearchTerm($event)"
                   (export)="exportUsers()"
                   (edit)="openEditUser($event)"
+                  (manageQuota)="openManageQuota($event)"
                   (verify)="verifyUser($event)"
                   (remove)="removeUser($event)"
                   (previousPage)="previousPage()"
@@ -110,6 +115,15 @@ import { resolveAvatarUrl } from '../shared/avatar.util';
         (save)="saveEditedUser($event)"
       />
 
+      <app-dashboard-manage-quota-modal
+        *ngIf="managingQuotaUser()"
+        [user]="managingQuotaUser()!"
+        [saving]="savingQuota() || resettingQuota()"
+        (cancel)="closeManageQuota()"
+        (save)="saveQuotaForUser($event)"
+        (reset)="resetQuotaForManagingUser()"
+      />
+
       <app-chat-toaster [toasts]="toasts()" />
 
     </div>
@@ -119,6 +133,7 @@ export class DashboardComponent implements OnInit {
   private readonly appState = inject(AppStateService);
   private readonly router = inject(Router);
   private readonly usersApi = inject(UsersApiService);
+  private readonly quotaApi = inject(QuotaApiService);
 
   readonly currentUser = this.appState.currentUser;
 
@@ -130,7 +145,10 @@ export class DashboardComponent implements OnInit {
   readonly usersLoading = signal(false);
   readonly toasts = signal<ToastMessage[]>([]);
   readonly editingUser = signal<DashboardUserRecord | null>(null);
+  readonly managingQuotaUser = signal<DashboardUserRecord | null>(null);
   readonly updatingUser = signal(false);
+  readonly savingQuota = signal(false);
+  readonly resettingQuota = signal(false);
   readonly currentPage = signal(1);
   readonly pageSize = signal(10);
 
@@ -281,15 +299,33 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  loadUsers(): void {
+  loadUsers(options: { preservePage?: boolean; editingUserId?: string; quotaUserId?: string } = {}): void {
     this.usersLoading.set(true);
+    const previousPage = this.currentPage();
 
-    this.usersApi.listUsers().subscribe({
-      next: (response) => {
-        this.users.set(
-          response.data.result.users.map((user) => this.mapAdminUser(user))
+    forkJoin({
+      users: this.usersApi.listUsers(),
+      quotas: this.quotaApi.listAllQuotas().pipe(catchError(() => of([] as ApiQuota[])))
+    }).subscribe({
+      next: ({ users, quotas }) => {
+        const quotasByUserId = new Map(quotas.map((quota) => [quota.userId, quota] as const));
+        const mappedUsers = users.data.result.users.map((user) =>
+          this.mapAdminUser(
+            user,
+            (user._id || user.id) ? quotasByUserId.get(user._id || user.id || '') ?? null : null
+          )
         );
-        this.currentPage.set(1);
+        this.users.set(mappedUsers);
+        const nextTotalPages = Math.max(1, Math.ceil(mappedUsers.length / this.pageSize()));
+        this.currentPage.set(options.preservePage ? Math.min(previousPage, nextTotalPages) : 1);
+
+        if (options.editingUserId) {
+          this.editingUser.set(mappedUsers.find((user) => user.id === options.editingUserId) ?? null);
+        }
+
+        if (options.quotaUserId) {
+          this.managingQuotaUser.set(mappedUsers.find((user) => user.id === options.quotaUserId) ?? null);
+        }
         this.usersLoading.set(false);
       },
       error: () => {
@@ -351,9 +387,8 @@ export class DashboardComponent implements OnInit {
   removeUser(id: string): void {
     this.usersApi.deleteUser(id).subscribe({
       next: () => {
-        this.users.update((list) => list.filter((user) => user.id !== id));
-        this.currentPage.update((page) => Math.min(page, this.totalPages()));
         this.showToast('success', 'User deleted successfully.');
+        this.loadUsers({ preservePage: true });
       },
       error: () => {
         this.showToast('error', 'Unable to delete this user right now.');
@@ -365,6 +400,10 @@ export class DashboardComponent implements OnInit {
     this.editingUser.set(this.users().find((entry) => entry.id === id) ?? null);
   }
 
+  openManageQuota(id: string): void {
+    this.managingQuotaUser.set(this.users().find((entry) => entry.id === id) ?? null);
+  }
+
   closeEditUser(): void {
     if (this.updatingUser()) {
       return;
@@ -373,31 +412,95 @@ export class DashboardComponent implements OnInit {
     this.editingUser.set(null);
   }
 
+  closeManageQuota(): void {
+    if (this.savingQuota() || this.resettingQuota()) {
+      return;
+    }
+
+    this.managingQuotaUser.set(null);
+  }
+
   saveEditedUser(payload: DashboardEditUserPayload): void {
     const editing = this.editingUser();
     if (!editing) {
       return;
     }
 
+    const userPayload = this.extractUserPayload(payload);
+    if (!Object.keys(userPayload).length) {
+      return;
+    }
+
     this.updatingUser.set(true);
 
-    this.usersApi.updateUser(editing.id, payload).subscribe({
-      next: (response) => {
-        const updatedUser = this.mapAdminUser(response.data.user);
-        this.users.update((list) =>
-          list.map((user) => (user.id === editing.id ? updatedUser : user))
-        );
-        this.appState.syncUserFromApi(response.data.user);
-        this.showToast('success', `Updated ${updatedUser.name}.`);
+    this.usersApi.updateUser(editing.id, userPayload).subscribe({
+      next: (user) => {
+        this.appState.syncUserFromApi(user.data.user);
+        this.showToast('success', `Updated ${user.data.user.fullName || user.data.user.name || editing.name}.`);
         this.updatingUser.set(false);
         this.editingUser.set(null);
+        this.loadUsers({ preservePage: true });
       },
       error: (error) => {
-        const message = typeof error?.error?.message === 'string' && error.error.message.trim()
-          ? error.error.message.trim()
-          : 'Unable to update this user right now.';
-        this.showToast('error', message);
+        this.showToast('error', this.extractErrorMessage(error, 'Unable to update this user right now.'));
         this.updatingUser.set(false);
+      }
+    });
+  }
+
+  saveQuotaForUser(payload: DashboardQuotaPayload): void {
+    const user = this.managingQuotaUser();
+    if (!user) {
+      return;
+    }
+
+    this.savingQuota.set(true);
+
+    const request = user.quotaId
+      ? this.quotaApi.updateQuota({ userId: user.id, limit: payload.limit, ...(payload.note ? { note: payload.note } : {}) })
+      : this.quotaApi.createQuota({ userId: user.id, limit: payload.limit, ...(payload.note ? { note: payload.note } : {}) });
+
+    request.subscribe({
+      next: (response) => {
+        const updatedQuota = this.mergeQuotaResponse(user, response.data.quota, {
+          limit: payload.limit,
+          note: payload.note
+        });
+        this.showToast('success', `${user.quotaId ? 'Updated' : 'Created'} quota for ${user.name}.`);
+        this.savingQuota.set(false);
+        this.managingQuotaUser.set(null);
+        this.loadUsers({ preservePage: true });
+      },
+      error: (error) => {
+        this.showToast('error', this.extractErrorMessage(error, 'Unable to save quota right now.'));
+        this.savingQuota.set(false);
+      }
+    });
+  }
+
+  resetQuotaForManagingUser(): void {
+    const user = this.managingQuotaUser();
+    if (!user || user.quotaLimit === null || user.quotaLimit === undefined) {
+      return;
+    }
+
+    this.resettingQuota.set(true);
+
+    this.quotaApi.resetQuota(user.id).subscribe({
+      next: (response) => {
+        const updatedQuota = this.mergeQuotaResponse(user, response.data.quota, {
+          limit: user.quotaLimit,
+          note: user.quotaNote ?? undefined,
+          usedCount: 0
+        });
+        this.showToast('success', `Reset quota usage for ${user.name}.`);
+        this.resettingQuota.set(false);
+        this.managingQuotaUser.set(null);
+        this.loadUsers({ preservePage: true });
+      },
+      error: (error) => {
+        this.showToast('error', this.extractErrorMessage(error, 'Unable to reset quota right now.'));
+        this.resettingQuota.set(false);
       }
     });
   }
@@ -411,7 +514,95 @@ export class DashboardComponent implements OnInit {
     }, 2800);
   }
 
-  private mapAdminUser(user: ApiUser): DashboardUserRecord {
+  private extractUserPayload(payload: DashboardEditUserPayload): UpdateUserRequest {
+    const nextPayload: UpdateUserRequest = {};
+
+    if (payload.fullName) {
+      nextPayload.fullName = payload.fullName;
+    }
+
+    if (payload.avatar?.url?.trim()) {
+      nextPayload.avatar = {
+        url: payload.avatar.url.trim()
+      };
+    }
+
+    if (payload.role) {
+      nextPayload.role = payload.role;
+    }
+
+    if (payload.mode) {
+      nextPayload.mode = payload.mode;
+    }
+
+    return nextPayload;
+  }
+
+  private toApiUser(user: DashboardUserRecord): ApiUser {
+    return {
+      _id: user.id,
+      email: user.email,
+      fullName: user.name,
+      avatar: user.avatar ? { url: user.avatar } : null,
+      role: user.role === 'admin' ? 'Admin' : 'User',
+      mode: user.mode === 'premium' ? 'Premium' : 'Free',
+      isVerified: user.isVerified,
+      isApproved: user.isApproved,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt
+    };
+  }
+
+  private toApiQuota(user: DashboardUserRecord): ApiQuota | null {
+    if (user.quotaLimit === null || user.quotaLimit === undefined) {
+      return null;
+    }
+
+    return {
+      _id: user.quotaId || `quota:${user.id}`,
+      userId: user.id,
+      limit: user.quotaLimit,
+      usedCount: user.quotaUsedCount ?? 0,
+      isActive: user.quotaIsActive ?? true,
+      note: user.quotaNote ?? null,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt
+    };
+  }
+
+  private mergeQuotaResponse(
+    user: DashboardUserRecord,
+    quota: ApiQuota | null | undefined,
+    fallback?: { limit?: number | null; note?: string; usedCount?: number }
+  ): ApiQuota | null {
+    if (quota) {
+      return quota;
+    }
+
+    const existing = this.toApiQuota(user);
+    const nextLimit = fallback?.limit ?? existing?.limit ?? null;
+    if (nextLimit === null || nextLimit === undefined) {
+      return existing;
+    }
+
+    return {
+      _id: existing?._id || `quota:${user.id}`,
+      userId: user.id,
+      limit: nextLimit,
+      usedCount: fallback?.usedCount ?? existing?.usedCount ?? 0,
+      isActive: existing?.isActive ?? true,
+      note: fallback?.note ?? existing?.note ?? null,
+      createdAt: existing?.createdAt || user.createdAt,
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  private extractErrorMessage(error: unknown, fallback: string): string {
+    const message = (error as { error?: { message?: unknown } })?.error?.message;
+    return typeof message === 'string' && message.trim() ? message.trim() : fallback;
+  }
+
+  private mapAdminUser(user: ApiUser, quota: ApiQuota | null = null): DashboardUserRecord {
     return {
       id: user._id || user.id || globalThis.crypto.randomUUID(),
       name: user.fullName || user.name || user.email.split('@')[0] || 'User',
@@ -419,6 +610,11 @@ export class DashboardComponent implements OnInit {
       role: (user.role || 'User').toLowerCase() === 'admin' ? 'admin' : 'user',
       mode: (user.mode || 'Free').toString().toLowerCase() === 'premium' ? 'premium' : 'free',
       avatar: resolveAvatarUrl(user.avatar),
+      quotaId: quota?._id ?? null,
+      quotaLimit: quota?.limit ?? null,
+      quotaUsedCount: quota?.usedCount ?? null,
+      quotaIsActive: quota?.isActive ?? null,
+      quotaNote: quota?.note ?? null,
       isVerified: !!user.isVerified,
       createdAt: user.createdAt || new Date().toISOString(),
       updatedAt: user.updatedAt || user.createdAt || new Date().toISOString(),

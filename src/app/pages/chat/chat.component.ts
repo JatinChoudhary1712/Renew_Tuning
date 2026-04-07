@@ -26,6 +26,8 @@ import { ChatToolsModalComponent } from './chat-tools-modal.component';
 import { ChatStateService } from './chat-state.service';
 import { Conversation, ConversationGroup, Message, MessageGroup, SidebarConversationGroup } from './chat.models';
 import { resolveAvatarUrl } from '../../shared/avatar.util';
+import { QuotaApiService } from '../../shared/api/quota-api.service';
+import { ApiQuota } from '../../shared/api/types';
 
 interface PdfLayoutContext {
   pdf: jsPDF;
@@ -70,6 +72,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   private readonly zone = inject(NgZone);
   private readonly chatState = inject(ChatStateService);
   private readonly markdownRenderer = inject(MarkdownRendererService);
+  private readonly quotaApi = inject(QuotaApiService);
   private readonly pdfFontBase64 = new Map<string, string>();
   private readonly pdfFontLoadPromises = new Map<string, Promise<string>>();
 
@@ -99,6 +102,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   copiedMessageId = signal<string | null>(null);
   selectedTools = signal<Message[]>([]);
   pdfGenerating = signal(false);
+  quota = signal<ApiQuota | null>(null);
 
   // Empty-state quick prompts.
   readonly suggestions = [
@@ -131,6 +135,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
   ngOnInit(): void {
     void this.chatState.loadConversationHistory();
+    this.loadMyQuota();
   }
 
   // Active signed-in user data is shared with the dashboard.
@@ -139,12 +144,16 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   }
 
   get messageUsageLabel(): string {
-    const user = this.currentUser;
-    if (!user) {
+    if (!this.currentUser) {
       return 'No account';
     }
 
-    return `${user.usedThisMonth}/${user.monthlyLimit} Messages`;
+    const quota = this.quota();
+    if (!quota) {
+      return 'No quota assigned';
+    }
+
+    return `${quota.usedCount}/${quota.limit} Messages`;
   }
 
   get userInitial(): string {
@@ -174,11 +183,14 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       return 'Your account is pending approval. Chat is disabled until access is approved.';
     }
 
-  /* Commented out monthly limit check for now, but can be re-enabled once we have relavent data and API's avaliable.
-    if (user.usedThisMonth >= user.monthlyLimit) {
-      return 'You have reached your monthly message limit. Increase the limit in the dashboard to continue.';
+    const quota = this.quota();
+    if (quota && quota.isActive === false) {
+      return 'Your quota is inactive. Contact an admin to continue chatting.';
     }
-  */
+
+    if (quota && quota.usedCount >= quota.limit) {
+      return 'You have reached your message limit. Contact an admin to continue chatting.';
+    }
 
     return '';
   }
@@ -1571,8 +1583,46 @@ export class ChatComponent implements AfterViewChecked, OnInit {
         if (this.stickToBottom) {
           this.requestBottomScroll('auto');
         }
+      },
+      onUsageAccepted: () => {
+        this.incrementQuotaUsage();
       }
     });
+  }
+
+  private loadMyQuota(): void {
+    this.quotaApi.getMyQuota().subscribe({
+      next: (response) => {
+        this.quota.set(this.extractQuotaFromResponse(response.data));
+      },
+      error: () => {
+        this.quota.set(null);
+      }
+    });
+  }
+
+  private incrementQuotaUsage(): void {
+    this.quota.update((quota) =>
+      quota
+        ? {
+            ...quota,
+            usedCount: quota.usedCount + 1,
+            updatedAt: new Date().toISOString()
+          }
+        : quota
+    );
+  }
+
+  private extractQuotaFromResponse(data: { quota: ApiQuota | null } | ApiQuota | null): ApiQuota | null {
+    if (!data) {
+      return null;
+    }
+
+    if ('quota' in data) {
+      return data.quota;
+    }
+
+    return data;
   }
 
   // Stop current simulated streaming response.

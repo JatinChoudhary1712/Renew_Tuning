@@ -18,6 +18,20 @@ export interface ApiUser {
   updatedAt?: string;
 }
 
+export interface ApiQuota {
+  _id: string;
+  userId: string;
+  limit: number;
+  usedCount: number;
+  isActive: boolean;
+  note?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  lastReset?: string;
+  __v?: number;
+  user?: ApiUser;
+}
+
 export interface AdminUsersPage {
   users: ApiUser[];
   total: number;
@@ -63,6 +77,52 @@ export interface UpdateUserRequest {
 
 export type UpdateUserResponse = ApiResponse<{
   user: ApiUser;
+}>;
+
+export interface CreateQuotaRequest {
+  userId: string;
+  limit: number;
+  note?: string;
+}
+
+export interface UpdateQuotaRequest {
+  userId: string;
+  limit: number;
+  note?: string;
+}
+
+export interface ResetQuotaRequest {
+  userId: string;
+}
+
+export type QuotaDetailResponse = ApiResponse<
+  | {
+      quota: ApiQuota | null;
+    }
+  | ApiQuota
+  | null
+>;
+
+export type CreateQuotaResponse = ApiResponse<{
+  quota: ApiQuota;
+}>;
+
+export type UpdateQuotaResponse = ApiResponse<{
+  quota: ApiQuota;
+}>;
+
+export type ResetQuotaResponse = ApiResponse<{
+  quota: ApiQuota;
+}>;
+
+export type QuotaListResponse = ApiResponse<{
+  data: ApiQuota[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    pages: number;
+  };
 }>;
 
 export interface ApiConversation {

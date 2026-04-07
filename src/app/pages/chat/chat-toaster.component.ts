@@ -19,7 +19,7 @@ import { ToastMessage } from './chat.models';
         <div class="flex items-center gap-3">
           <span
             class="h-2 w-2 shrink-0 rounded-full"
-            [ngClass]="toast.kind === 'success' ? 'bg-emerald-500' : 'bg-red-500'"
+            [ngClass]="toast.kind === 'success' ? 'bg-[#76ba43]' : 'bg-red-500'"
           ></span>
           <span class="leading-5">{{ toast.text }}</span>
         </div>

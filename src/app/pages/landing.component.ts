@@ -25,7 +25,7 @@ import {
         <div class="absolute -bottom-1/4 -left-1/4 h-[620px] w-[620px] rounded-full bg-[color-mix(in_oklch,var(--muted)_82%,transparent)] blur-3xl"></div>
       </div>
 
-      <header class="sticky top-0 z-30 border-b border-emerald-100/70 bg-white/70 backdrop-blur">
+      <header class="sticky top-0 z-30 border-b border-[#76ba43]/20 bg-white/70 backdrop-blur">
         <div class="mx-auto flex h-16 max-w-5xl items-center justify-between px-2">
           <div
             class="flex items-center gap-2.5 opacity-0 transition-all duration-500"
@@ -37,7 +37,7 @@ import {
           <div class="profile relative flex items-center" *ngIf="currentUser; else guestAction">
             <button
               type="button"
-              class="inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-[var(--primary)] text-sm font-bold text-[var(--primary-foreground)]"
+              class="inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-[#73BF44] text-sm font-bold text-[var(--foreground)]"
               (click)="toggleProfile()"
               aria-label="Open profile menu"
             >
@@ -91,11 +91,11 @@ import {
       <main class="relative z-10 mx-auto max-w-5xl px-2 pb-20 pt-10 sm:pt-12">
         <div class="mx-auto max-w-2xl text-center">
           <div
-            class="inline-flex translate-y-3 items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-1.5 text-sm font-medium text-emerald-700 opacity-0 transition-all duration-500"
+            class="inline-flex translate-y-3 items-center gap-2 rounded-full border border-[#76ba43]/35 bg-[#76ba43]/10 px-4 py-1.5 text-sm font-medium text-[#00A165] opacity-0 transition-all duration-500"
             [class.translate-y-0]="animateReady()"
             [class.opacity-100]="animateReady()"
           >
-            <lucide-icon [img]="leafIcon" [size]="14" class="text-emerald-700" />
+            <lucide-icon [img]="leafIcon" [size]="14" class="text-[#00A165]" />
             SPV Financial Intelligence
           </div>
 
@@ -105,7 +105,7 @@ import {
             [class.opacity-100]="animateReady()"
           >
             Talk to your
-            <span class="block text-emerald-700">financial model</span>
+            <span class="block text-[#00A165]">financial model</span>
           </h1>
 
           <p
@@ -150,7 +150,7 @@ import {
 
         <section class="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2">
           <article
-            class="group translate-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 opacity-0 transition-all delay-200 duration-500 hover:-translate-y-px hover:shadow-xl hover:shadow-emerald-100/70"
+            class="group translate-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 opacity-0 transition-all delay-200 duration-500 hover:-translate-y-px hover:shadow-xl hover:shadow-[#76ba43]/20"
             [class.translate-y-0]="animateReady()"
             [class.opacity-100]="animateReady()"
           >
@@ -162,7 +162,7 @@ import {
           </article>
 
           <article
-            class="group translate-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 opacity-0 transition-all delay-300 duration-500 hover:-translate-y-px hover:shadow-xl hover:shadow-emerald-100/70"
+            class="group translate-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 opacity-0 transition-all delay-300 duration-500 hover:-translate-y-px hover:shadow-xl hover:shadow-[#76ba43]/20"
             [class.translate-y-0]="animateReady()"
             [class.opacity-100]="animateReady()"
           >
@@ -174,7 +174,7 @@ import {
           </article>
 
           <article
-            class="group translate-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 opacity-0 transition-all delay-[400ms] duration-500 hover:-translate-y-px hover:shadow-xl hover:shadow-emerald-100/70"
+            class="group translate-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 opacity-0 transition-all delay-[400ms] duration-500 hover:-translate-y-px hover:shadow-xl hover:shadow-[#76ba43]/20"
             [class.translate-y-0]="animateReady()"
             [class.opacity-100]="animateReady()"
           >
@@ -186,7 +186,7 @@ import {
           </article>
 
           <article
-            class="group translate-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 opacity-0 transition-all delay-500 duration-500 hover:-translate-y-px hover:shadow-xl hover:shadow-emerald-100/70"
+            class="group translate-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 opacity-0 transition-all delay-500 duration-500 hover:-translate-y-px hover:shadow-xl hover:shadow-[#76ba43]/20"
             [class.translate-y-0]="animateReady()"
             [class.opacity-100]="animateReady()"
           >

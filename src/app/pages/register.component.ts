@@ -10,7 +10,7 @@ import { AuthApiService } from '../shared/api/auth-api.service';
   selector: 'app-register',
   imports: [CommonModule, ReactiveFormsModule, RouterLink, LucideAngularModule],
   template: `
-    <div class="flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 to-emerald-50 p-4">
+    <div class="flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 to-[#76ba43]/10 p-4">
       <div class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-lg">
         <div class="mb-5 text-center">
           <div class="mx-auto mb-3 inline-flex h-16 w-28 items-center justify-center">
@@ -24,7 +24,7 @@ import { AuthApiService } from '../shared/api/auth-api.service';
           <div>
             <label class="mb-1 block text-sm font-medium text-slate-700">Full name</label>
             <input
-              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#006638] focus:outline-none focus:ring-2 focus:ring-[#76ba43]/25"
               type="text"
               formControlName="fullName"
             />
@@ -34,7 +34,7 @@ import { AuthApiService } from '../shared/api/auth-api.service';
           <div>
             <label class="mb-1 block text-sm font-medium text-slate-700">Email</label>
             <input
-              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#006638] focus:outline-none focus:ring-2 focus:ring-[#76ba43]/25"
               type="email"
               formControlName="email"
             />
@@ -46,7 +46,7 @@ import { AuthApiService } from '../shared/api/auth-api.service';
             <label class="mb-1 block text-sm font-medium text-slate-700">Password</label>
             <div class="relative">
               <input
-                class="w-full rounded-xl border border-slate-300 px-3 py-2 pr-11 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 pr-11 text-sm focus:border-[#006638] focus:outline-none focus:ring-2 focus:ring-[#76ba43]/25"
                 [type]="showPassword() ? 'text' : 'password'"
                 formControlName="password"
               />
@@ -66,12 +66,12 @@ import { AuthApiService } from '../shared/api/auth-api.service';
             {{ errorMessage() }}
           </div>
 
-          <div *ngIf="successMessage()" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+          <div *ngIf="successMessage()" class="rounded-xl border border-[#76ba43]/35 bg-[#76ba43]/10 px-3 py-2 text-sm text-[#006638]">
             {{ successMessage() }}
           </div>
 
           <button
-            class="mt-2 inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+            class="mt-2 inline-flex w-full items-center justify-center rounded-xl bg-[#73BF44] px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
             [disabled]="loading()"
           >
             <span *ngIf="!loading()">Register</span>
@@ -81,7 +81,7 @@ import { AuthApiService } from '../shared/api/auth-api.service';
 
         <p class="mt-5 text-center text-sm text-slate-500">
           Already have an account?
-          <a routerLink="/signin" class="font-semibold text-emerald-700 hover:text-emerald-800">Sign in</a>
+          <a routerLink="/signin" class="font-semibold text-[#00A165] hover:text-[#008654]">Sign in</a>
         </p>
       </div>
     </div>

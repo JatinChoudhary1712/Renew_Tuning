@@ -43,15 +43,12 @@
         </div>
 
         <div class="flex items-center gap-3">
-          <!-- Commented out for now - will add back when we have usage tracking in place
-
           <div class="flex items-center gap-1.5 rounded-full border border-[var(--primary-soft-border)] bg-[var(--primary-soft)] px-3 py-1">
             <span class="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]"></span>
             <span class="text-xs font-semibold tabular-nums text-[var(--primary)]">{{ messageUsageLabel }}</span>
           </div>
-          -->
           <div class="profile relative" (click)="toggleProfile()">
-            <div class="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-[var(--primary)] text-xs font-bold text-[var(--primary-foreground)]">
+            <div class="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-[#73BF44] text-xs font-bold text-[var(--foreground)]">
               <img
                 *ngIf="userAvatarUrl; else chatUserInitial"
                 [src]="userAvatarUrl"

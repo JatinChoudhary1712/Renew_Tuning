@@ -18,6 +18,10 @@ import { MarkdownRendererService } from './markdown-renderer.service';
 import { MarkdownTableComponent } from './markdown-table.component';
 import hljs from 'highlight.js';
 import { Subject, debounceTime } from 'rxjs';
+import {
+  applyMarkdownTableFormattingToElement,
+  formatMarkdownTablesHtml
+} from './markdown-table-format.util';
 
 interface MarkdownSegment {
   id: string;
@@ -89,6 +93,12 @@ export class MarkdownRendererComponent implements OnChanges, AfterViewInit {
   private enhanceCodeBlocks(): void {
     for (const hostRef of this.htmlHosts?.toArray() ?? []) {
       const host = hostRef.nativeElement;
+      host
+        .querySelectorAll('table')
+        .forEach((table, index) =>
+          applyMarkdownTableFormattingToElement(table as HTMLTableElement, index)
+        );
+
       const codeBlocks = host.querySelectorAll('pre code');
       codeBlocks.forEach((codeBlock) => {
         const codeElement = codeBlock as HTMLElement;
@@ -163,7 +173,7 @@ export class MarkdownRendererComponent implements OnChanges, AfterViewInit {
       segments.push({
         id: `html-${htmlIndex++}`,
         kind: 'html',
-        html: htmlBuffer
+        html: formatMarkdownTablesHtml(htmlBuffer)
       });
       htmlBuffer = '';
     };

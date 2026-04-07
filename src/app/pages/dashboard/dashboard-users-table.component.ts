@@ -30,8 +30,15 @@ import { DashboardUserRecord } from './dashboard.models';
           </div>
 
           <div class="mt-3 flex items-center justify-between gap-3">
-            <div class="text-xs text-slate-400">
-              Joined {{ formatJoinedDate(user) }}
+            <div class="space-y-1 text-xs text-slate-400">
+              <div>Joined {{ formatJoinedDate(user) }}</div>
+              <div class="text-slate-500">
+                Quota:
+                <span *ngIf="user.quotaLimit !== null && user.quotaLimit !== undefined; else mobileNoQuota">
+                  {{ user.quotaUsedCount || 0 }}/{{ user.quotaLimit }}
+                </span>
+                <ng-template #mobileNoQuota>Not assigned</ng-template>
+              </div>
             </div>
             <div class="flex items-center gap-2">
               <button
@@ -42,9 +49,16 @@ import { DashboardUserRecord } from './dashboard.models';
                 Edit
               </button>
               <button
+                class="inline-flex items-center rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
+                (click)="manageQuota.emit(user.id)"
+                type="button"
+              >
+                Manage Quota
+              </button>
+              <button
                 class="inline-flex items-center rounded-lg px-2.5 py-1.5 text-sm font-medium transition"
                 [ngClass]="user.isVerified
-                  ? 'cursor-not-allowed border border-emerald-200 bg-emerald-50 text-emerald-700 opacity-80'
+                  ? 'cursor-not-allowed border border-[#76ba43]/35 bg-[#76ba43]/10 text-[#006638] opacity-80'
                   : 'bg-[var(--primary-soft)] text-[var(--primary)] hover:bg-[var(--primary-soft-border)]'"
                 (click)="verify.emit(user.id)"
                 type="button"
@@ -74,14 +88,15 @@ import { DashboardUserRecord } from './dashboard.models';
               <th class="px-5 py-3.5 font-semibold">User</th>
               <th class="px-5 py-3.5 font-semibold">Email</th>
               <th class="px-5 py-3.5 font-semibold">Role</th>
+              <th class="px-5 py-3.5 font-semibold">Quota</th>
               <th class="px-5 py-3.5 font-semibold">Joined</th>
               <th class="px-5 py-3.5 font-semibold">Verify</th>
-              <th class="px-5 py-3.5 font-semibold">Actions</th>
+              <th class="px-5 py-3.5 text-center font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody>
             <tr *ngIf="!users.length">
-              <td colspan="6" class="px-5 py-16 text-center text-sm text-slate-400">
+              <td colspan="7" class="px-5 py-16 text-center text-sm text-slate-400">
                 No users match this search yet.
               </td>
             </tr>
@@ -109,13 +124,23 @@ import { DashboardUserRecord } from './dashboard.models';
                 </span>
               </td>
 
+              <td class="px-5 py-4 text-slate-600">
+                <div *ngIf="user.quotaLimit !== null && user.quotaLimit !== undefined; else noQuota" class="space-y-1">
+                  <div class="font-medium text-slate-700">{{ user.quotaUsedCount || 0 }}/{{ user.quotaLimit }}</div>
+                  <div class="text-xs text-slate-400">{{ user.quotaIsActive === false ? 'Inactive quota' : 'Active quota' }}</div>
+                </div>
+                <ng-template #noQuota>
+                  <span class="text-slate-400">Not assigned</span>
+                </ng-template>
+              </td>
+
               <td class="px-5 py-4 text-slate-600">{{ formatJoinedDate(user) }}</td>
 
               <td class="px-5 py-4">
                 <button
                   class="inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-medium transition"
                   [ngClass]="user.isVerified
-                    ? 'cursor-not-allowed border border-emerald-200 bg-emerald-50 text-emerald-700 opacity-80'
+                    ? 'cursor-not-allowed border border-[#76ba43]/35 bg-[#76ba43]/10 text-[#006638] opacity-80'
                     : 'bg-[var(--primary-soft)] text-[var(--primary)] hover:bg-[var(--primary-soft-border)]'"
                   (click)="verify.emit(user.id)"
                   type="button"
@@ -133,6 +158,13 @@ import { DashboardUserRecord } from './dashboard.models';
                     type="button"
                   >
                     Edit
+                  </button>
+                  <button
+                    class="inline-flex items-center rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
+                    (click)="manageQuota.emit(user.id)"
+                    type="button"
+                  >
+                    Manage Quota
                   </button>
                   <button
                     class="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-red-50 hover:text-red-600"
@@ -158,6 +190,7 @@ export class DashboardUsersTableComponent {
   @Input({ required: true }) formatJoinedDate!: (user: DashboardUserRecord) => string;
 
   @Output() readonly edit = new EventEmitter<string>();
+  @Output() readonly manageQuota = new EventEmitter<string>();
   @Output() readonly verify = new EventEmitter<string>();
   @Output() readonly remove = new EventEmitter<string>();
 

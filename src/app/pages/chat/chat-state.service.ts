@@ -20,6 +20,7 @@ interface SendHooks {
   onChunk?: () => void;
   onStreamStateChanged?: () => void;
   onAssistantMessageAdded?: () => void;
+  onUsageAccepted?: () => void;
 }
 
 @Injectable()
@@ -338,6 +339,7 @@ export class ChatStateService {
       await this.syncConversationUpdate(persistedConversation);
       // Usage should only move after the backend accepts the updated conversation.
       this.appState.incrementCurrentUserUsage();
+      hooks.onUsageAccepted?.();
       const syncedConversation = this.conversations().find((conv) => conv.id === chatId) ?? nextConversation;
       this.replaceConversation(chatId, {
         ...syncedConversation,

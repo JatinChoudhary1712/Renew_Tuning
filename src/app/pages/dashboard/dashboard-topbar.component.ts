@@ -26,7 +26,7 @@ import { NgIf } from '@angular/common';
 
         <div class="profile relative">
           <button
-            class="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-[var(--primary)] text-xs font-bold text-[var(--primary-foreground)]"
+            class="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-[#73BF44] text-xs font-bold text-[var(--foreground)]"
             type="button"
             (click)="profileToggle.emit()"
           >

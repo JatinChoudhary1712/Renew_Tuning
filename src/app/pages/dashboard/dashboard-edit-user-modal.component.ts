@@ -88,6 +88,7 @@ export interface DashboardEditUserPayload {
               <span class="min-h-4 text-xs invisible">Alignment placeholder</span>
             </label>
           </div>
+
         </div>
 
         <div class="mt-6 flex items-center justify-end gap-3">

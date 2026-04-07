@@ -20,6 +20,14 @@ export const API_CONFIG = {
       resetPassword: '/api/v1/auth/reset-password',
       google: '/auth/google'
     },
+    quota: {
+      create: '/api/v1/quota',
+      update: '/api/v1/quota',
+      detail: '/api/v1/quota',
+      reset: '/api/v1/quota/reset',
+      me: '/api/v1/quota/me',
+      list: '/api/v1/quota/list'
+    },
     chat: {
       list: '/api/v1/aiConversation/allConversations',
       detail: '/api/v1/aiConversation',

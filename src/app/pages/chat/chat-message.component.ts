@@ -121,7 +121,7 @@ interface AssistantSurfaceItem {
           </ng-container>
 
           <ng-template #userBubble>
-            <div class="rounded-[18px] border border-[var(--primary)] bg-[var(--primary)] px-4 py-2 text-sm leading-6 text-[var(--primary-foreground)]">
+            <div class="rounded-[18px] border border-[#73BF44] bg-[#73BF44] px-4 py-2 text-sm leading-6 text-[var(--foreground)]">
               {{ primaryMessage().content }}
             </div>
           </ng-template>
@@ -164,7 +164,7 @@ interface AssistantSurfaceItem {
         </div>
 
         <div
-          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-xs font-bold text-[var(--primary-foreground)]"
+          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#73BF44] text-xs font-bold text-[var(--foreground)]"
           *ngIf="group().kind === 'user'"
         >
           {{ userInitial() }}

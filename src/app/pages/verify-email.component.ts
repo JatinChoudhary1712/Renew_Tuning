@@ -10,7 +10,7 @@ import { AppStateService } from '../shared/app-state.service';
   selector: 'app-verify-email',
   imports: [CommonModule, ReactiveFormsModule, RouterLink],
   template: `
-    <div class="flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 to-emerald-50 p-4">
+    <div class="flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 to-[#76ba43]/10 p-4">
       <div class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-lg">
         <div class="mb-5 text-center">
           <div class="mx-auto mb-3 inline-flex h-16 w-28 items-center justify-center">
@@ -28,12 +28,12 @@ import { AppStateService } from '../shared/app-state.service';
           <div>
             <div class="mb-1 flex items-center justify-between">
               <label class="block text-sm font-medium text-slate-700">Password</label>
-              <button class="text-xs font-medium text-emerald-700" type="button" (click)="togglePassword()">
+              <button class="text-xs font-medium text-[#00A165]" type="button" (click)="togglePassword()">
                 {{ showPassword() ? 'Hide' : 'Show' }}
               </button>
             </div>
             <input
-              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#006638] focus:outline-none focus:ring-2 focus:ring-[#76ba43]/25"
               [type]="showPassword() ? 'text' : 'password'"
               formControlName="password"
             />
@@ -43,7 +43,7 @@ import { AppStateService } from '../shared/app-state.service';
           <div>
             <label class="mb-1 block text-sm font-medium text-slate-700">Confirm password</label>
             <input
-              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#006638] focus:outline-none focus:ring-2 focus:ring-[#76ba43]/25"
               [type]="showPassword() ? 'text' : 'password'"
               formControlName="confirmPassword"
             />
@@ -55,12 +55,12 @@ import { AppStateService } from '../shared/app-state.service';
             {{ errorMessage() }}
           </div>
 
-          <div *ngIf="successMessage()" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+          <div *ngIf="successMessage()" class="rounded-xl border border-[#76ba43]/35 bg-[#76ba43]/10 px-3 py-2 text-sm text-[#006638]">
             {{ successMessage() }}
           </div>
 
           <button
-            class="mt-2 inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+            class="mt-2 inline-flex w-full items-center justify-center rounded-xl bg-[#73BF44] px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
             [disabled]="loading() || !token()"
           >
             <span *ngIf="!loading()">Verify email</span>
@@ -70,7 +70,7 @@ import { AppStateService } from '../shared/app-state.service';
 
         <p class="mt-5 text-center text-sm text-slate-500">
           Already verified?
-          <a routerLink="/signin" class="font-semibold text-emerald-700 hover:text-emerald-800">Sign in</a>
+          <a routerLink="/signin" class="font-semibold text-[#00A165] hover:text-[#008654]">Sign in</a>
         </p>
       </div>
     </div>
