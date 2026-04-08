@@ -1815,9 +1815,15 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       return;
     }
 
+    // Streaming auto-follow uses 'auto'; bypass CSS smooth-scroll so token
+    // updates snap instantly. Explicit 'smooth' (e.g. scroll-to-latest button)
+    // keeps the smooth animation.
+    const effectiveBehavior: ScrollBehavior =
+      behavior === 'auto' ? ('instant' as ScrollBehavior) : behavior;
+
     scrollElement.scrollTo({
       top: scrollElement.scrollHeight,
-      behavior
+      behavior: effectiveBehavior
     });
   }
 
