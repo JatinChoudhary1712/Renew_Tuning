@@ -98,7 +98,7 @@ import { DashboardUserRecord } from './dashboard.models';
                 [value]="pageSize"
                 (change)="pageSizeChange.emit(parsePageSize($any($event.target).value))"
               >
-                <option *ngFor="let option of pageSizeOptions" [value]="option">{{ option }}</option>
+                <option *ngFor="let option of pageSizeOptions" [value]="option" [selected]="option === pageSize">{{ option }}</option>
               </select>
               <svg viewBox="0 0 24 24" class="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 fill-none stroke-slate-400 stroke-[2]">
                 <path d="m7 10 5 5 5-5" />
