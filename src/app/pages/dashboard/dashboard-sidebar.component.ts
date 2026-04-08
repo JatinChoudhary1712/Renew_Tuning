@@ -11,7 +11,7 @@ import { DashboardNav } from './dashboard.models';
   },
   template: `
     <aside
-      class="fixed inset-y-0 left-0 z-30 flex shrink-0 flex-col overflow-hidden overscroll-none bg-[var(--sidebar)] text-[var(--sidebar-text-muted)] transition-all duration-200 md:static md:z-auto"
+      class="fixed inset-y-0 left-0 z-50 flex shrink-0 flex-col overflow-hidden overscroll-none bg-[var(--sidebar)] text-[var(--sidebar-text-muted)] transition-all duration-200 md:static md:z-auto"
       [ngClass]="[
         collapsed ? 'w-[56px]' : 'w-[272px]',
         open ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
@@ -55,63 +55,21 @@ import { DashboardNav } from './dashboard.models';
         </button>
       </div>
 
-      <nav class="flex-1 overflow-y-auto overscroll-contain px-3 py-3" *ngIf="!collapsed">
+      <nav class="flex-1 overflow-y-auto overscroll-contain px-3 py-4" *ngIf="!collapsed">
+        <div class="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--sidebar-text-soft)]">Admin</div>
         <button
-          class="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium transition"
-          [ngClass]="activeNav === 'users' ? 'bg-[var(--sidebar-active)] text-[var(--foreground)]' : 'text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-hover)]'"
+          class="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium transition-all duration-150"
+          [ngClass]="activeNav === 'users' ? 'bg-[var(--sidebar-active)] text-[var(--foreground)] shadow-[inset_2px_0_0_var(--primary)]' : 'text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-hover)]'"
           (click)="navChange.emit('users')"
           type="button"
         >
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--sidebar-border)] bg-[var(--sidebar-soft)]">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--sidebar-border)] bg-[var(--sidebar-soft)] transition-colors group-hover:border-[var(--sidebar-active)]">
             <svg viewBox="0 0 24 24" class="h-4 w-4 fill-none stroke-current stroke-[1.8]">
               <path d="M16 19a4 4 0 0 0-8 0" />
               <circle cx="12" cy="11" r="3.25" />
             </svg>
           </span>
           Users
-        </button>
-
-        <button
-          class="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-[var(--sidebar-text-muted)] transition hover:bg-[var(--sidebar-hover)]"
-          (click)="navChange.emit('history')"
-          type="button"
-        >
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--sidebar-border)] bg-[var(--sidebar-soft)]">
-            <svg viewBox="0 0 24 24" class="h-4 w-4 fill-none stroke-current stroke-[1.8]">
-              <path d="M4 12a8 8 0 1 0 2.34-5.66" />
-              <path d="M4 4v5h5" />
-              <path d="M12 8v4l2.5 2.5" />
-            </svg>
-          </span>
-          History
-        </button>
-
-        <button
-          class="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-[var(--sidebar-text-muted)] transition hover:bg-[var(--sidebar-hover)]"
-          (click)="navChange.emit('blogs')"
-          type="button"
-        >
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--sidebar-border)] bg-[var(--sidebar-soft)]">
-            <svg viewBox="0 0 24 24" class="h-4 w-4 fill-none stroke-current stroke-[1.8]">
-              <path d="M7 4.75h10A1.25 1.25 0 0 1 18.25 6v12A1.25 1.25 0 0 1 17 19.25H7A1.25 1.25 0 0 1 5.75 18V6A1.25 1.25 0 0 1 7 4.75Z" />
-              <path d="M8.75 9h6.5M8.75 12h6.5M8.75 15h4" />
-            </svg>
-          </span>
-          Blogs
-        </button>
-
-        <button
-          class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-[var(--sidebar-text-muted)] transition hover:bg-[var(--sidebar-hover)]"
-          (click)="navChange.emit('scheduled-demos')"
-          type="button"
-        >
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--sidebar-border)] bg-[var(--sidebar-soft)]">
-            <svg viewBox="0 0 24 24" class="h-4 w-4 fill-none stroke-current stroke-[1.8]">
-              <rect x="5.75" y="6.75" width="12.5" height="11.5" rx="2" />
-              <path d="M8.5 4.75v3.5M15.5 4.75v3.5M5.75 10.25h12.5" />
-            </svg>
-          </span>
-          Scheduled Demos
         </button>
       </nav>
 
@@ -130,45 +88,6 @@ import { DashboardNav } from './dashboard.models';
             </svg>
           </button>
 
-          <button
-            class="inline-flex h-10 w-10 items-center justify-center rounded-xl transition"
-            [ngClass]="activeNav === 'history' ? 'bg-[var(--sidebar-active)] text-[var(--foreground)]' : 'bg-[var(--sidebar-hover)] text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]'"
-            (click)="navChange.emit('history')"
-            aria-label="History"
-            type="button"
-          >
-            <svg viewBox="0 0 24 24" class="h-4 w-4 fill-none stroke-current stroke-[1.8]">
-              <path d="M4 12a8 8 0 1 0 2.34-5.66" />
-              <path d="M4 4v5h5" />
-              <path d="M12 8v4l2.5 2.5" />
-            </svg>
-          </button>
-
-          <button
-            class="inline-flex h-10 w-10 items-center justify-center rounded-xl transition"
-            [ngClass]="activeNav === 'blogs' ? 'bg-[var(--sidebar-active)] text-[var(--foreground)]' : 'bg-[var(--sidebar-hover)] text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]'"
-            (click)="navChange.emit('blogs')"
-            aria-label="Blogs"
-            type="button"
-          >
-            <svg viewBox="0 0 24 24" class="h-4 w-4 fill-none stroke-current stroke-[1.8]">
-              <path d="M7 4.75h10A1.25 1.25 0 0 1 18.25 6v12A1.25 1.25 0 0 1 17 19.25H7A1.25 1.25 0 0 1 5.75 18V6A1.25 1.25 0 0 1 7 4.75Z" />
-              <path d="M8.75 9h6.5M8.75 12h6.5M8.75 15h4" />
-            </svg>
-          </button>
-
-          <button
-            class="inline-flex h-10 w-10 items-center justify-center rounded-xl transition"
-            [ngClass]="activeNav === 'scheduled-demos' ? 'bg-[var(--sidebar-active)] text-[var(--foreground)]' : 'bg-[var(--sidebar-hover)] text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]'"
-            (click)="navChange.emit('scheduled-demos')"
-            aria-label="Scheduled demos"
-            type="button"
-          >
-            <svg viewBox="0 0 24 24" class="h-4 w-4 fill-none stroke-current stroke-[1.8]">
-              <rect x="5.75" y="6.75" width="12.5" height="11.5" rx="2" />
-              <path d="M8.5 4.75v3.5M15.5 4.75v3.5M5.75 10.25h12.5" />
-            </svg>
-          </button>
         </div>
       </div>
     </aside>

@@ -1,4 +1,4 @@
-export type DashboardNav = 'users' | 'history' | 'blogs' | 'scheduled-demos';
+export type DashboardNav = 'users';
 
 export interface DashboardUserRecord {
   id: string;

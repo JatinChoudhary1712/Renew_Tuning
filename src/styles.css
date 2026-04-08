@@ -36,10 +36,104 @@
     color: var(--foreground);
     @apply antialiased;
     font-family: "Lato", system-ui, sans-serif;
+    font-feature-settings: "kern", "liga", "calt";
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   app-root {
     @apply block min-h-full;
+  }
+
+  app-chat-thread > div,
+  .chat-scroll-area {
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    app-chat-thread > div,
+    .chat-scroll-area {
+      scroll-behavior: auto;
+    }
+  }
+
+  *:focus-visible {
+    outline: 2px solid color-mix(in oklch, var(--primary) 60%, transparent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  button,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 30%, transparent);
+    color: var(--foreground);
+  }
+
+  /* Refined scrollbars */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklch, var(--border) 80%, transparent);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklch, var(--muted-foreground) 40%, transparent);
+    background-clip: content-box;
+    border: 2px solid transparent;
+  }
+
+  /* Sidebar gets a darker scrollbar that only appears on hover */
+  aside ::-webkit-scrollbar-thumb {
+    background: transparent;
+    background-clip: content-box;
+    border: 2px solid transparent;
+    transition: background 200ms ease;
+  }
+
+  aside:hover ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+    background-clip: content-box;
+    border: 2px solid transparent;
+  }
+
+  aside:hover ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.32);
+    background-clip: content-box;
+    border: 2px solid transparent;
+  }
+
+  /* Firefox: hide scrollbar in sidebar by default, show on hover */
+  aside {
+    scrollbar-width: none;
+  }
+
+  aside:hover {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  }
+
+  aside :where(*) {
+    scrollbar-width: none;
+  }
+
+  aside:hover :where(*) {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
   }
 }
 
@@ -54,6 +148,34 @@
       opacity: 1;
       transform: translateY(0) scale(1);
     }
+  }
+
+  @keyframes message-rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .anim-message-rise {
+    animation: message-rise 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .anim-fade-in {
+    animation: fade-in 220ms ease-out both;
   }
 
   @keyframes thinking-pulse {
@@ -144,9 +266,10 @@
   .markdown-body {
     color: inherit;
     font-size: 0.95rem;
-    line-height: 1.7;
+    line-height: 1.72;
     max-width: 100%;
     overflow-wrap: anywhere;
+    letter-spacing: -0.003em;
   }
 
   .markdown-body > *:first-child {
@@ -166,7 +289,14 @@
     color: inherit;
     font-weight: 700;
     line-height: 1.3;
-    margin: 1.1rem 0 0.55rem;
+    margin: 1.4rem 0 0.6rem;
+    letter-spacing: -0.012em;
+  }
+
+  .markdown-body > h1:first-child,
+  .markdown-body > h2:first-child,
+  .markdown-body > h3:first-child {
+    margin-top: 0;
   }
 
   .markdown-body h1 {
@@ -190,6 +320,25 @@
   .markdown-body pre,
   .markdown-body hr {
     margin: 0.7rem 0;
+  }
+
+  .markdown-body h1 + .markdown-table-scroll,
+  .markdown-body h2 + .markdown-table-scroll,
+  .markdown-body h3 + .markdown-table-scroll,
+  .markdown-body h4 + .markdown-table-scroll,
+  .markdown-body h5 + .markdown-table-scroll,
+  .markdown-body h6 + .markdown-table-scroll,
+  .markdown-body h1 + table,
+  .markdown-body h2 + table,
+  .markdown-body h3 + table,
+  .markdown-body h4 + table,
+  .markdown-body h5 + table,
+  .markdown-body h6 + table {
+    margin-top: 1.4rem;
+  }
+
+  .markdown-body .markdown-table-scroll {
+    margin: 0.9rem 0 1.1rem;
   }
 
   .markdown-body ul,
@@ -227,11 +376,13 @@
 
   .markdown-body code:not(pre code) {
     background: var(--muted);
-    border: 1px solid var(--border);
-    border-radius: 0.35rem;
+    border: 1px solid var(--primary-soft-border);
+    border-radius: 0.4rem;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.85em;
-    padding: 0.1rem 0.35rem;
+    padding: 0.12rem 0.42rem;
+    color: color-mix(in oklch, var(--primary) 80%, var(--foreground));
+    font-weight: 500;
   }
 
   .markdown-body pre {
@@ -248,12 +399,16 @@
   }
 
   .markdown-body .markdown-table-scroll {
-    border-radius: 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 0.85rem;
     max-height: min(70vh, 42rem);
     max-width: 100%;
+    width: fit-content;
+    display: block;
     overflow-x: auto;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   }
 
   .markdown-body table {
@@ -267,16 +422,44 @@
 
   .markdown-body th,
   .markdown-body td {
-    border: 1px solid var(--border);
-    padding: 0.6rem 0.8rem;
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    padding: 0.7rem 0.95rem;
     text-align: left;
     white-space: nowrap;
     word-break: normal;
   }
 
+  .markdown-body th:last-child,
+  .markdown-body td:last-child {
+    border-right: 0;
+  }
+
+  .markdown-body tr:last-child td {
+    border-bottom: 0;
+  }
+
   .markdown-body th {
-    background: var(--muted);
+    background: color-mix(in oklch, var(--surface-strong) 100%, transparent);
+    background-image: linear-gradient(var(--muted), var(--muted));
+    background-color: var(--surface-strong);
     font-weight: 700;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    color: color-mix(in oklch, var(--foreground) 92%, var(--primary));
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    box-shadow: inset 0 -1px 0 var(--border);
+  }
+
+  .markdown-body tbody tr:nth-child(even) {
+    background: color-mix(in oklch, var(--surface-muted) 50%, transparent);
+  }
+
+  .markdown-body tbody tr:hover {
+    background: color-mix(in oklch, var(--muted) 60%, transparent);
   }
 
   .markdown-body .markdown-table-align-left {

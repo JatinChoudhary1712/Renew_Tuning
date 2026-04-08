@@ -20,22 +20,22 @@ interface AssistantSurfaceItem {
   selector: 'app-chat-message',
   imports: [NgIf, NgFor, NgClass, LucideAngularModule, MarkdownRendererComponent, ChatVegaChartComponent, ChatJsonTableComponent],
   template: `
-    <div class="mb-4">
-      <div class="flex min-w-0 items-start gap-2" [class.justify-end]="group().kind === 'user'">
-        <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center" *ngIf="group().kind === 'assistant'">
-          <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
+    <div class="anim-message-rise mb-5">
+      <div class="flex min-w-0 items-start gap-2.5" [class.justify-end]="group().kind === 'user'">
+        <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--primary-soft-border)] bg-gradient-to-br from-[var(--primary-soft)] to-[var(--surface-strong)] shadow-[0_2px_6px_rgba(115,191,68,0.10)]" *ngIf="group().kind === 'assistant'">
+          <img src="renew-logo.svg" alt="ReNew Global" class="h-4 w-4 object-contain" />
         </div>
 
         <div
           [ngClass]="group().kind === 'assistant'
-            ? (hasStructuredVisual() ? 'w-full min-w-0 max-w-none' : 'w-full md:w-auto max-w-[calc(100%-2.5rem)] min-w-0')
-            : 'w-full md:w-auto max-w-[80%]'"
+            ? (hasStructuredVisual() ? 'w-full min-w-0 max-w-none' : 'w-full md:w-auto max-w-[calc(100%-2.75rem)] min-w-0')
+            : 'w-full md:w-auto max-w-[85%] sm:max-w-[80%]'"
         >
           <ng-container *ngIf="group().kind === 'assistant'; else userBubble">
             <div
               *ngIf="hasVisibleAssistantSurface()"
               [attr.data-assistant-surface-id]="hasAssistantResponse() ? primaryAssistantMessage().id : null"
-              class="rounded-[20px] border border-[var(--border)] bg-[var(--surface-strong)] shadow-[0_14px_28px_rgba(15,23,42,0.05)]"
+              class="overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface-strong)] shadow-[0_4px_18px_rgba(15,23,42,0.04),0_1px_3px_rgba(15,23,42,0.03)] transition-shadow duration-200 hover:shadow-[0_8px_24px_rgba(15,23,42,0.06),0_1px_3px_rgba(15,23,42,0.04)]"
             >
             <div
               *ngIf="stepUpdates().length"
@@ -123,20 +123,20 @@ interface AssistantSurfaceItem {
           </ng-container>
 
           <ng-template #userBubble>
-            <div class="rounded-[18px] border border-[#73BF44] bg-[#73BF44] px-4 py-2 text-sm leading-6 text-[var(--foreground)]">
+            <div class="rounded-[20px] rounded-tr-md border border-[#73BF44] bg-[#73BF44] px-4 py-2.5 text-[14px] leading-6 text-[var(--foreground)] shadow-[0_2px_8px_rgba(115,191,68,0.18)]">
               {{ primaryMessage().content }}
             </div>
           </ng-template>
 
           <div
-            class="mt-2 flex items-center gap-3 px-1 text-xs text-slate-500"
+            class="mt-2.5 flex items-center gap-1 px-1 text-xs text-slate-500"
             *ngIf="!streaming()"
             [class.justify-end]="group().kind === 'user'"
           >
             <button
               *ngIf="group().kind === 'assistant' && hasAssistantResponse()"
               type="button"
-              class="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-[var(--primary)]"
+              class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-500 transition-all duration-150 hover:bg-[var(--muted)] hover:text-[var(--primary)] active:scale-95"
               (click)="copyRequested.emit(primaryAssistantMessage())"
             >
               <lucide-icon [img]="copyIcon" [size]="12" />
@@ -145,28 +145,29 @@ interface AssistantSurfaceItem {
             <button
               *ngIf="group().kind === 'assistant' && hasAssistantResponse()"
               type="button"
-              class="inline-flex items-center text-slate-500 transition-colors hover:text-[var(--primary)]"
+              class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-500 transition-all duration-150 hover:bg-[var(--muted)] hover:text-[var(--primary)] active:scale-95"
               (click)="downloadRequested.emit(group())"
               aria-label="Download response as PDF"
               title="Download PDF"
             >
               <lucide-icon [img]="downloadIcon" [size]="12" />
+              <span class="hidden sm:inline">PDF</span>
             </button>
             <button
               *ngIf="group().kind === 'assistant' && toolMessages().length"
               type="button"
-              class="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-[var(--primary)]"
+              class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-500 transition-all duration-150 hover:bg-[var(--muted)] hover:text-[var(--primary)] active:scale-95"
               (click)="toolsRequested.emit(toolMessages())"
             >
               <lucide-icon [img]="wrenchIcon" [size]="12" />
               Tools
             </button>
-            <span>{{ formattedTime() }}</span>
+            <span class="ml-1 text-slate-400">{{ formattedTime() }}</span>
           </div>
         </div>
 
         <div
-          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#73BF44] text-xs font-bold text-[var(--foreground)]"
+          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#73BF44] text-xs font-bold text-[var(--foreground)] shadow-[0_2px_6px_rgba(115,191,68,0.20)]"
           *ngIf="group().kind === 'user'"
         >
           {{ userInitial() }}

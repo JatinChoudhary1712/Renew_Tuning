@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { AppStateService } from '../shared/app-state.service';
 import { DashboardEditUserModalComponent, DashboardEditUserPayload } from './dashboard/dashboard-edit-user-modal.component';
 import { DashboardManageQuotaModalComponent, DashboardQuotaPayload } from './dashboard/dashboard-manage-quota-modal.component';
@@ -6,7 +6,7 @@ import { DashboardSidebarComponent } from './dashboard/dashboard-sidebar.compone
 import { DashboardTopbarComponent } from './dashboard/dashboard-topbar.component';
 import { DashboardUsersSectionComponent } from './dashboard/dashboard-users-section.component';
 import { DashboardNav, DashboardUserRecord } from './dashboard/dashboard.models';
-import { NgIf, NgSwitch, NgSwitchCase, NgSwitchDefault } from '@angular/common';
+import { NgIf } from '@angular/common';
 import { Router } from '@angular/router';
 import { UsersApiService } from '../shared/api/users-api.service';
 import { ApiQuota, ApiUser, UpdateUserRequest } from '../shared/api/types';
@@ -24,9 +24,6 @@ import { catchError, forkJoin, of } from 'rxjs';
   },
   imports: [
     NgIf,
-    NgSwitch,
-    NgSwitchCase,
-    NgSwitchDefault,
     DashboardEditUserModalComponent,
     DashboardManageQuotaModalComponent,
     DashboardSidebarComponent,
@@ -37,7 +34,7 @@ import { catchError, forkJoin, of } from 'rxjs';
   template: `
     <div class="flex h-full overflow-hidden overscroll-none bg-[var(--background)] text-slate-900">
       <div
-        class="fixed inset-0 z-20 bg-black/25 md:hidden"
+        class="fixed inset-0 z-40 bg-black/30 md:hidden"
         *ngIf="sidebarOpen()"
         (click)="toggleSidebar()"
       ></div>
@@ -65,42 +62,37 @@ import { catchError, forkJoin, of } from 'rxjs';
             (signOutClick)="signOut()"
           />
 
-          <main class="flex-1 overflow-y-auto overscroll-contain bg-[var(--background)] px-5 py-6 sm:px-8 sm:py-8">
-            <div [ngSwitch]="activeNav()">
-              <div *ngSwitchCase="'users'" class="mx-auto max-w-7xl">
-                <div *ngIf="usersLoading()" class="rounded-[24px] border border-[var(--border)] bg-[var(--surface-strong)] px-6 py-16 text-center text-sm text-slate-400 shadow-[0_10px_30px_rgba(15,23,42,0.04)]">
-                  Loading users...
+          <main class="flex-1 overflow-y-auto overscroll-contain bg-[var(--background)] px-3 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
+            <div class="mx-auto max-w-7xl">
+              <div *ngIf="usersInitialLoading()" class="anim-fade-in flex flex-col items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-strong)] px-6 py-20 text-center shadow-[0_4px_18px_rgba(15,23,42,0.04)]">
+                <div class="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-strong)] shadow-sm">
+                  <span class="h-6 w-6 animate-spin rounded-full border-[2.5px] border-[var(--primary-soft)] border-t-[var(--primary)]"></span>
                 </div>
-
-                <app-dashboard-users-section
-                  *ngIf="!usersLoading()"
-                  [users]="paginatedUsers()"
-                  [searchTerm]="searchTerm"
-                  [formatJoinedDate]="formatJoinedDate.bind(this)"
-                  [currentPage]="currentPage()"
-                  [totalPages]="totalPages()"
-                  [totalItems]="totalItems()"
-                  [rangeStart]="rangeStart()"
-                  [rangeEnd]="rangeEnd()"
-                  [pageSize]="pageSize()"
-                  (searchTermChange)="updateSearchTerm($event)"
-                  (export)="exportUsers()"
-                  (edit)="openEditUser($event)"
-                  (manageQuota)="openManageQuota($event)"
-                  (verify)="verifyUser($event)"
-                  (remove)="removeUser($event)"
-                  (previousPage)="previousPage()"
-                  (nextPage)="nextPage()"
-                  (pageSizeChange)="updatePageSize($event)"
-                />
+                <div class="text-sm font-medium text-slate-600">Loading users...</div>
               </div>
 
-              <div *ngSwitchDefault class="mx-auto max-w-7xl rounded-[28px] border border-slate-200 bg-white px-8 py-16 text-center shadow-[0_16px_40px_rgba(15,23,42,0.05)]">
-                <h2 class="text-2xl font-semibold text-slate-900">{{ sectionTitle() }}</h2>
-                <p class="mt-3 text-sm text-slate-500">
-                  Coming Soon.
-                </p>
-              </div>
+              <app-dashboard-users-section
+                *ngIf="!usersInitialLoading()"
+                [users]="paginatedUsers()"
+                [searchTerm]="searchTerm"
+                [loading]="usersLoading()"
+                [formatJoinedDate]="formatJoinedDate.bind(this)"
+                [currentPage]="currentPage()"
+                [totalPages]="totalPages()"
+                [totalItems]="totalItems()"
+                [rangeStart]="rangeStart()"
+                [rangeEnd]="rangeEnd()"
+                [pageSize]="pageSize()"
+                (searchTermChange)="updateSearchTerm($event)"
+                (export)="exportUsers()"
+                (edit)="openEditUser($event)"
+                (manageQuota)="openManageQuota($event)"
+                (verify)="verifyUser($event)"
+                (remove)="removeUser($event)"
+                (previousPage)="previousPage()"
+                (nextPage)="nextPage()"
+                (pageSizeChange)="updatePageSize($event)"
+              />
             </div>
           </main>
         </section>
@@ -143,6 +135,8 @@ export class DashboardComponent implements OnInit {
   readonly profileOpen = signal(false);
   readonly users = signal<DashboardUserRecord[]>([]);
   readonly usersLoading = signal(false);
+  readonly usersFirstLoaded = signal(false);
+  readonly usersInitialLoading = computed(() => this.usersLoading() && !this.usersFirstLoaded());
   readonly toasts = signal<ToastMessage[]>([]);
   readonly editingUser = signal<DashboardUserRecord | null>(null);
   readonly managingQuotaUser = signal<DashboardUserRecord | null>(null);
@@ -157,6 +151,7 @@ export class DashboardComponent implements OnInit {
   readonly hasPrevPage = signal(false);
 
   searchTerm = '';
+  private searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
     this.loadUsers();
@@ -178,6 +173,10 @@ export class DashboardComponent implements OnInit {
   }
 
   totalPages(): number {
+    if (this.searchTerm.trim()) {
+      const filteredCount = this.filteredUsers().length;
+      return Math.max(1, Math.ceil(filteredCount / this.pageSize()));
+    }
     return Math.max(1, this.totalPagesFromApi());
   }
 
@@ -254,6 +253,18 @@ export class DashboardComponent implements OnInit {
 
   updateSearchTerm(value: string): void {
     this.searchTerm = value;
+
+    if (this.searchDebounceTimer !== null) {
+      clearTimeout(this.searchDebounceTimer);
+    }
+
+    this.searchDebounceTimer = setTimeout(() => {
+      this.searchDebounceTimer = null;
+      if (this.currentPage() !== 1) {
+        this.currentPage.set(1);
+        this.loadUsers();
+      }
+    }, 350);
   }
 
   previousPage(): void {
@@ -302,16 +313,7 @@ export class DashboardComponent implements OnInit {
   }
 
   sectionTitle(): string {
-    switch (this.activeNav()) {
-      case 'history':
-        return 'History';
-      case 'blogs':
-        return 'Blogs';
-      case 'scheduled-demos':
-        return 'Scheduled Demos';
-      default:
-        return 'Manage Users';
-    }
+    return 'Manage Users';
   }
 
   formatJoinedDate(user: DashboardUserRecord): string {
@@ -362,6 +364,7 @@ export class DashboardComponent implements OnInit {
         if (options.quotaUserId) {
           this.managingQuotaUser.set(mappedUsers.find((user) => user.id === options.quotaUserId) ?? null);
         }
+        this.usersFirstLoaded.set(true);
         this.usersLoading.set(false);
       },
       error: () => {

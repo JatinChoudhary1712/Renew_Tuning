@@ -12,14 +12,14 @@ import { ChatMessageComponent } from './chat-message.component';
   imports: [NgFor, NgIf, ChatMessageComponent],
   template: `
     <div
-      class="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-[var(--background)] px-6 pt-6 pb-3"
+      class="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-[var(--background)] px-3 pt-4 pb-4 sm:px-5 sm:pt-6 md:px-8 md:pt-8"
       #scrollContainer
       (scroll)="scrollChanged.emit()"
       (wheel)="interactionStarted.emit()"
       (touchstart)="interactionStarted.emit()"
       (pointerdown)="interactionStarted.emit()"
     >
-      <div class="flex min-h-full flex-col">
+      <div class="mx-auto flex min-h-full max-w-5xl flex-col">
         <app-chat-message
           *ngFor="let group of conversationGroups(); trackBy: trackGroup"
           [group]="group"
@@ -45,14 +45,16 @@ import { ChatMessageComponent } from './chat-message.component';
           (contentInteracted)="interactionStarted.emit()"
         />
 
-        <div  *ngIf="showStreamingPlaceholder()" class="mb-4 flex min-w-0 items-center gap-2">
-          <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center">
-            <img src="renew-favicon.ico" alt="ReNew Global" class="h-4 w-4 object-contain" />
+        <div *ngIf="showStreamingPlaceholder()" class="anim-fade-in mb-5 flex min-w-0 items-center gap-2.5">
+          <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--primary-soft-border)] bg-gradient-to-br from-[var(--primary-soft)] to-[var(--surface-strong)] shadow-[0_2px_6px_rgba(115,191,68,0.10)]">
+            <img src="renew-logo.svg" alt="ReNew Global" class="h-4 w-4 object-contain" />
           </div>
-          <div class="chat-thinking-dots">
-            <span class="chat-thinking-dot"></span>
-            <span class="chat-thinking-dot"></span>
-            <span class="chat-thinking-dot"></span>
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--surface-strong)] px-4 py-3 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+            <div class="chat-thinking-dots">
+              <span class="chat-thinking-dot"></span>
+              <span class="chat-thinking-dot"></span>
+              <span class="chat-thinking-dot"></span>
+            </div>
           </div>
         </div>
       </div>

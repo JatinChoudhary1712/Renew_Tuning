@@ -19,7 +19,7 @@ import { SidebarConversationGroup } from './chat.models';
   imports: [NgFor, NgIf, NgClass, LucideAngularModule],
   template: `
     <aside
-      class="fixed inset-y-0 left-0 z-30 flex shrink-0 flex-col overflow-hidden overscroll-none bg-[var(--sidebar)] text-[var(--sidebar-text-muted)] transition-all duration-200 md:static md:translate-x-0"
+      class="fixed inset-y-0 left-0 z-50 flex shrink-0 flex-col overflow-hidden overscroll-none bg-[var(--sidebar)] text-[var(--sidebar-text-muted)] transition-all duration-200 md:static md:z-auto md:translate-x-0"
       [style.width.px]="collapsed() ? 56 : width()"
       [class.-translate-x-full]="!open()"
     >
@@ -52,16 +52,24 @@ import { SidebarConversationGroup } from './chat.models';
 
       <div class="flex min-h-0 flex-1 flex-col px-3 py-3" *ngIf="!collapsed()">
         <button
-          class="mb-3 inline-flex h-11 w-full shrink-0 items-center rounded-xl bg-[var(--sidebar-hover)] px-4 text-left text-sm font-semibold text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]"
+          class="mb-3 inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--sidebar-border)] bg-[var(--sidebar-hover)] px-4 text-sm font-semibold text-[var(--sidebar-text-muted)] transition-all duration-150 hover:border-[var(--sidebar-active)] hover:bg-[var(--sidebar-active)] hover:shadow-[0_2px_8px_rgba(0,0,0,0.16)] active:scale-[0.98]"
           (click)="newChatClicked.emit()"
         >
-          + New chat
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14" />
+            <path d="M5 12h14" />
+          </svg>
+          New chat
         </button>
 
-        <div class="mb-3 shrink-0">
+        <div class="relative mb-3 shrink-0">
+          <svg viewBox="0 0 24 24" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sidebar-text-soft)]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.35-4.35" />
+          </svg>
           <input
             type="text"
-            class="h-9 w-full rounded-lg border border-[var(--sidebar-border)] bg-[var(--sidebar-hover)] px-3 text-sm text-[var(--sidebar-text-muted)] placeholder:text-[var(--sidebar-text-soft)] focus:outline-none focus:ring-2 focus:ring-[var(--sidebar-border)]"
+            class="h-9 w-full rounded-lg border border-[var(--sidebar-border)] bg-[var(--sidebar-hover)] pl-9 pr-3 text-sm text-[var(--sidebar-text-muted)] placeholder:text-[var(--sidebar-text-soft)] transition-all duration-150 focus:border-[var(--sidebar-active)] focus:bg-[var(--sidebar-active)] focus:outline-none focus:ring-2 focus:ring-[var(--sidebar-border)]"
             placeholder="Search chats"
             [value]="searchQuery()"
             (input)="searchChanged.emit(($any($event.target).value))"
@@ -87,18 +95,18 @@ import { SidebarConversationGroup } from './chat.models';
 
               <div
                 *ngFor="let conv of group.conversations; trackBy: trackConversation"
-                class="conversation-menu group relative mb-1 flex items-center gap-2 rounded-lg px-2 py-1 transition-colors"
-                [ngClass]="conv.isActive ? 'bg-[var(--sidebar-active)]' : 'hover:bg-[var(--sidebar-hover)]'"
+                class="conversation-menu group relative mb-0.5 flex items-center gap-2 rounded-lg px-2.5 py-2 transition-all duration-150"
+                [ngClass]="conv.isActive ? 'bg-[var(--sidebar-active)] shadow-[inset_2px_0_0_var(--primary)]' : 'hover:bg-[var(--sidebar-hover)]'"
               >
                 <button
-                  class="min-w-0 flex-1 rounded-md py-0.5 text-left"
+                  class="min-w-0 flex-1 rounded-md text-left"
                   (click)="handleConversationClick(conv.id)"
                   (touchstart)="startLongPress(conv.id, $event)"
                   (touchend)="endLongPress(conv.id)"
                   (touchcancel)="cancelLongPress()"
                   (touchmove)="cancelLongPress()"
                 >
-                  <span class="block truncate text-sm font-medium leading-5 text-[var(--sidebar-text-muted)]">{{ conv.title }}</span>
+                  <span class="block truncate text-[13px] font-medium leading-5 text-[var(--sidebar-text-muted)]">{{ conv.title }}</span>
                 </button>
 
                 <div class="relative shrink-0">
