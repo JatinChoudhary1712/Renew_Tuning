@@ -14,8 +14,6 @@ import { Router } from '@angular/router';
 import { LucideAngularModule, Menu } from 'lucide-angular';
 import { MarkdownRendererService } from '../../shared/markdown-renderer.service';
 import { jsPDF } from 'jspdf';
-import { compile } from 'vega-lite';
-import * as vega from 'vega';
 import { ChatSidebarComponent } from './chat-sidebar.component';
 import { ChatEmptyStateComponent } from './chat-empty-state.component';
 import { ChatThreadComponent } from './chat-thread.component';
@@ -25,6 +23,9 @@ import { ChatToasterComponent } from './chat-toaster.component';
 import { ChatToolsModalComponent } from './chat-tools-modal.component';
 import { ChatStateService } from './chat-state.service';
 import { Conversation, ConversationGroup, Message, MessageGroup, SidebarConversationGroup } from './chat.models';
+import { resolveAvatarUrl } from '../../shared/avatar.util';
+import { QuotaApiService } from '../../shared/api/quota-api.service';
+import { ApiQuota } from '../../shared/api/types';
 
 interface PdfLayoutContext {
   pdf: jsPDF;
@@ -39,6 +40,21 @@ interface PdfInlineSegment {
   text: string;
   bold?: boolean;
   italic?: boolean;
+}
+
+interface EChartsCanvasInstance {
+  setOption(option: Record<string, unknown>, notMerge?: boolean): void;
+  getDataURL(options?: Record<string, unknown>): string;
+  dispose(): void;
+  resize(options?: Record<string, unknown>): void;
+}
+
+interface EChartsRuntime {
+  init(
+    element: HTMLDivElement,
+    theme?: string | object | null,
+    opts?: { renderer?: 'canvas' | 'svg'; width?: number; height?: number }
+  ): EChartsCanvasInstance;
 }
 
 @Component({
@@ -69,8 +85,10 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   private readonly zone = inject(NgZone);
   private readonly chatState = inject(ChatStateService);
   private readonly markdownRenderer = inject(MarkdownRendererService);
+  private readonly quotaApi = inject(QuotaApiService);
   private readonly pdfFontBase64 = new Map<string, string>();
   private readonly pdfFontLoadPromises = new Map<string, Promise<string>>();
+  private echartsRuntimePromise?: Promise<EChartsRuntime>;
 
   // UI state signals.
   sidebarOpen = signal(false);
@@ -98,6 +116,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   copiedMessageId = signal<string | null>(null);
   selectedTools = signal<Message[]>([]);
   pdfGenerating = signal(false);
+  quota = signal<ApiQuota | null>(null);
 
   // Empty-state quick prompts.
   readonly suggestions = [
@@ -130,6 +149,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
   ngOnInit(): void {
     void this.chatState.loadConversationHistory();
+    this.loadMyQuota();
   }
 
   // Active signed-in user data is shared with the dashboard.
@@ -138,12 +158,16 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   }
 
   get messageUsageLabel(): string {
-    const user = this.currentUser;
-    if (!user) {
+    if (!this.currentUser) {
       return 'No account';
     }
 
-    return `${user.usedThisMonth}/${user.monthlyLimit} Messages`;
+    const quota = this.quota();
+    if (!quota) {
+      return 'No quota assigned';
+    }
+
+    return `${quota.usedCount}/${quota.limit} Messages`;
   }
 
   get userInitial(): string {
@@ -153,6 +177,10 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     }
 
     return user.name.trim().charAt(0).toUpperCase() || 'U';
+  }
+
+  get userAvatarUrl(): string | null {
+    return resolveAvatarUrl(this.currentUser?.avatar);
   }
 
   get isAdmin(): boolean {
@@ -169,11 +197,14 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       return 'Your account is pending approval. Chat is disabled until access is approved.';
     }
 
-  /* Commented out monthly limit check for now, but can be re-enabled once we have relavent data and API's avaliable.
-    if (user.usedThisMonth >= user.monthlyLimit) {
-      return 'You have reached your monthly message limit. Increase the limit in the dashboard to continue.';
+    const quota = this.quota();
+    if (quota && quota.isActive === false) {
+      return 'Your quota is inactive. Contact an admin to continue chatting.';
     }
-  */
+
+    if (quota && quota.usedCount >= quota.limit) {
+      return 'You have reached your message limit. Contact an admin to continue chatting.';
+    }
 
     return '';
   }
@@ -282,11 +313,6 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   goToDashboard(): void {
     this.profileOpen.set(false);
     this.router.navigate(['/dashboard']);
-  }
-
-  goHome(): void {
-    this.sidebarOpen.set(false);
-    this.router.navigate(['/']);
   }
 
   updateSearch(value: string): void {
@@ -543,12 +569,14 @@ export class ChatComponent implements AfterViewChecked, OnInit {
         continue;
       }
 
-      if (message.role === 'chart' && message.vegaLite?.length) {
+      if (message.role === 'chart') {
         await flushAssistantBuffer();
-        layout.cursorY += 12;
-        for (const spec of message.vegaLite) {
-          await this.renderPdfChart(spec, layout);
-          layout.cursorY += 16;
+        if (message.echarts?.length) {
+          layout.cursorY += 12;
+          for (const option of message.echarts) {
+            await this.renderPdfChart(option, layout);
+            layout.cursorY += 16;
+          }
         }
         continue;
       }
@@ -1242,13 +1270,160 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       .replace(/\s{2,}/g, ' ');
   }
 
-  private async renderChartToCanvas(spec: Record<string, unknown>): Promise<HTMLCanvasElement> {
-    const compiled = compile(spec as never).spec;
-    const view = new vega.View(vega.parse(compiled), {
-      renderer: 'canvas'
+  private async renderChartToCanvas(option: Record<string, unknown>): Promise<HTMLCanvasElement> {
+    const echarts = await this.ensureEChartsRuntime();
+    const { width, height } = this.getPdfChartSize(option);
+    const container = document.createElement('div');
+    container.style.position = 'fixed';
+    container.style.left = '-10000px';
+    container.style.top = '0';
+    container.style.width = `${width}px`;
+    container.style.height = `${height}px`;
+    container.style.pointerEvents = 'none';
+    container.style.opacity = '0';
+    document.body.appendChild(container);
+
+    let chart: EChartsCanvasInstance | null = null;
+    try {
+      chart = echarts.init(container, null, {
+        renderer: 'canvas',
+        width,
+        height
+      });
+      chart.setOption(structuredClone(option), true);
+      chart.resize({ width, height });
+
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => resolve());
+        });
+      });
+
+      const imageData = chart.getDataURL({
+        type: 'png',
+        pixelRatio: 3,
+        backgroundColor: '#ffffff'
+      });
+
+      return await this.imageDataToCanvas(imageData);
+    } finally {
+      chart?.dispose();
+      container.remove();
+    }
+  }
+
+  private async ensureEChartsRuntime(): Promise<EChartsRuntime> {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      throw new Error('ECharts requires a browser environment.');
+    }
+
+    const existingRuntime = (window as Window & { echarts?: EChartsRuntime }).echarts;
+    if (existingRuntime) {
+      return existingRuntime;
+    }
+
+    if (this.echartsRuntimePromise) {
+      return this.echartsRuntimePromise;
+    }
+
+    this.echartsRuntimePromise = new Promise<EChartsRuntime>((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js';
+      script.async = true;
+      script.onload = () => {
+        const runtime = (window as Window & { echarts?: EChartsRuntime }).echarts;
+        if (runtime) {
+          resolve(runtime);
+          return;
+        }
+
+        reject(new Error('ECharts failed to initialize.'));
+      };
+      script.onerror = () => reject(new Error('Failed to load ECharts.'));
+      document.head.appendChild(script);
     });
 
-    return view.toCanvas(3);
+    return this.echartsRuntimePromise;
+  }
+
+  private getPdfChartSize(option: Record<string, unknown>): { width: number; height: number } {
+    const xAxis = this.getFirstPdfChartAxis(option['xAxis']);
+    const yAxis = this.getFirstPdfChartAxis(option['yAxis']);
+    const xCategoryCount = this.getPdfChartAxisCategoryCount(xAxis);
+    const yCategoryCount = this.getPdfChartAxisCategoryCount(yAxis);
+    const seriesType = this.getPdfChartSeriesType(option);
+
+    const width = Math.max(
+      1200,
+      xCategoryCount > 0 ? 220 + xCategoryCount * (seriesType === 'bar' ? 64 : 76) : 1200
+    );
+    const height = Math.max(
+      720,
+      yCategoryCount > 0 ? 220 + yCategoryCount * 34 : 0,
+      xCategoryCount > 10 ? 500 + Math.max(0, xCategoryCount - 10) * 12 : 0
+    );
+
+    return { width, height };
+  }
+
+  private getFirstPdfChartAxis(axis: unknown): Record<string, unknown> | null {
+    if (Array.isArray(axis)) {
+      const firstAxis = axis.find(
+        (entry): entry is Record<string, unknown> =>
+          !!entry && typeof entry === 'object' && !Array.isArray(entry)
+      );
+      return firstAxis ?? null;
+    }
+
+    if (axis && typeof axis === 'object' && !Array.isArray(axis)) {
+      return axis as Record<string, unknown>;
+    }
+
+    return null;
+  }
+
+  private getPdfChartAxisCategoryCount(axis: Record<string, unknown> | null): number {
+    if (!axis || axis['type'] !== 'category') {
+      return 0;
+    }
+
+    const data = axis['data'];
+    return Array.isArray(data) ? data.length : 0;
+  }
+
+  private getPdfChartSeriesType(option: Record<string, unknown>): string | null {
+    const series = option['series'];
+    if (!Array.isArray(series)) {
+      return null;
+    }
+
+    for (const entry of series) {
+      if (entry && typeof entry === 'object' && typeof (entry as Record<string, unknown>)['type'] === 'string') {
+        return (entry as Record<string, unknown>)['type'] as string;
+      }
+    }
+
+    return null;
+  }
+
+  private async imageDataToCanvas(imageData: string): Promise<HTMLCanvasElement> {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const nextImage = new Image();
+      nextImage.onload = () => resolve(nextImage);
+      nextImage.onerror = () => reject(new Error('Failed to decode chart image.'));
+      nextImage.src = imageData;
+    });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth || image.width;
+    canvas.height = image.naturalHeight || image.height;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      throw new Error('Failed to create export canvas.');
+    }
+
+    context.drawImage(image, 0, 0);
+    return canvas;
   }
 
   private async ensurePdfFonts(pdf: jsPDF): Promise<void> {
@@ -1566,8 +1741,46 @@ export class ChatComponent implements AfterViewChecked, OnInit {
         if (this.stickToBottom) {
           this.requestBottomScroll('auto');
         }
+      },
+      onUsageAccepted: () => {
+        this.incrementQuotaUsage();
       }
     });
+  }
+
+  private loadMyQuota(): void {
+    this.quotaApi.getMyQuota().subscribe({
+      next: (response) => {
+        this.quota.set(this.extractQuotaFromResponse(response.data));
+      },
+      error: () => {
+        this.quota.set(null);
+      }
+    });
+  }
+
+  private incrementQuotaUsage(): void {
+    this.quota.update((quota) =>
+      quota
+        ? {
+            ...quota,
+            usedCount: quota.usedCount + 1,
+            updatedAt: new Date().toISOString()
+          }
+        : quota
+    );
+  }
+
+  private extractQuotaFromResponse(data: { quota: ApiQuota | null } | ApiQuota | null): ApiQuota | null {
+    if (!data) {
+      return null;
+    }
+
+    if ('quota' in data) {
+      return data.quota;
+    }
+
+    return data;
   }
 
   // Stop current simulated streaming response.

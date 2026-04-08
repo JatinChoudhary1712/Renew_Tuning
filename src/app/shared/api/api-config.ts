@@ -13,11 +13,20 @@ export const API_CONFIG = {
       signIn: '/api/v1/auth/login',
       me: '/api/v1/auth/me',
       register: '/api/v1/auth/sign-up',
+      updateUser: '/api/v1/auth/update-user',
       verifyUser: '/api/v1/auth/verify-user',
       verifyEmail: '/api/v1/auth/verify-email',
       forgotPassword: '/api/v1/auth/forgot-password',
       resetPassword: '/api/v1/auth/reset-password',
       google: '/auth/google'
+    },
+    quota: {
+      create: '/api/v1/quota',
+      update: '/api/v1/quota',
+      detail: '/api/v1/quota',
+      reset: '/api/v1/quota/reset',
+      me: '/api/v1/quota/me',
+      list: '/api/v1/quota/list'
     },
     chat: {
       list: '/api/v1/aiConversation/allConversations',
@@ -33,12 +42,7 @@ export const API_CONFIG = {
       list: '/api/v1/admin/allusers',
       chats: '/api/v1/admin/chats',
       export: '/api/v1/admin/export',
-      delete: '/api/v1/admin',
-      // These update routes were not present in the Postman collection and still
-      // need backend confirmation before the frontend can safely wire them.
-      updateApproval: '/api/v1/admin/:id/approval',
-      updateRole: '/api/v1/admin/:id/role',
-      updateLimit: '/api/v1/admin/:id/limit'
+      delete: '/api/v1/admin'
     }
   }
 } as const;

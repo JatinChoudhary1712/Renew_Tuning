@@ -7,23 +7,23 @@
   :root {
     --background: oklch(0.98 0.005 145);
     --foreground: oklch(0.18 0.03 150);
-    --primary: oklch(0.45 0.14 152);
+    --primary: #73bf44;
     --primary-foreground: oklch(0.98 0.005 145);
     --border: oklch(0.90 0.03 148);
-    --muted: oklch(0.94 0.02 148);
+    --muted: rgb(from #73BF44 r g b / 0.12);
     --muted-foreground: oklch(0.48 0.04 150);
-    --sidebar: oklch(0.22 0.06 152);
-    --sidebar-border: oklch(1 0 0 / 0.1);
-    --sidebar-hover: oklch(1 0 0 / 0.1);
-    --sidebar-active: oklch(1 0 0 / 0.15);
-    --sidebar-soft: oklch(1 0 0 / 0.05);
-    --sidebar-text-muted: oklch(1 0 0 / 0.78);
-    --sidebar-text-soft: oklch(1 0 0 / 0.6);
+    --sidebar: #056739;
+    --sidebar-border: rgb(from #056739 r g b / 0.24);
+    --sidebar-hover: rgb(from #ffffff r g b / 0.22);
+    --sidebar-active: rgb(from #ffffff r g b / 0.34);
+    --sidebar-soft: rgb(from #ffffff r g b / 0.18);
+    --sidebar-text-muted: #f3fff9;
+    --sidebar-text-soft: #cde8da;
     --surface: oklch(0.995 0.002 145);
     --surface-muted: oklch(0.97 0.01 148);
     --surface-strong: oklch(1 0 0);
-    --primary-soft: oklch(0.45 0.14 152 / 0.1);
-    --primary-soft-border: oklch(0.45 0.14 152 / 0.2);
+    --primary-soft: rgb(from #76ba43 r g b / 0.1);
+    --primary-soft-border: rgb(from #76ba43 r g b / 0.2);
   }
 
   html,
@@ -249,9 +249,10 @@
 
   .markdown-body .markdown-table-scroll {
     border-radius: 0.9rem;
+    max-height: min(70vh, 42rem);
     max-width: 100%;
     overflow-x: auto;
-    overflow-y: visible;
+    overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
 
@@ -276,6 +277,14 @@
   .markdown-body th {
     background: var(--muted);
     font-weight: 700;
+  }
+
+  .markdown-body .markdown-table-align-left {
+    text-align: left !important;
+  }
+
+  .markdown-body .markdown-table-align-right {
+    text-align: right !important;
   }
 
   .markdown-body hr {

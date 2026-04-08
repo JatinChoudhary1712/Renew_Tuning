@@ -19,22 +19,20 @@ import { SidebarConversationGroup } from './chat.models';
   imports: [NgFor, NgIf, NgClass, LucideAngularModule],
   template: `
     <aside
-      class="fixed inset-y-0 left-0 z-30 flex shrink-0 flex-col overflow-hidden overscroll-none bg-[var(--sidebar)] text-white transition-all duration-200 md:static md:translate-x-0"
+      class="fixed inset-y-0 left-0 z-30 flex shrink-0 flex-col overflow-hidden overscroll-none bg-[var(--sidebar)] text-[var(--sidebar-text-muted)] transition-all duration-200 md:static md:translate-x-0"
       [style.width.px]="collapsed() ? 56 : width()"
       [class.-translate-x-full]="!open()"
     >
-      <div class="flex items-center justify-between border-b border-[var(--sidebar-border)] px-3 py-2.5">
-        <button
-          type="button"
-          class="flex h-9 flex-1 items-center justify-center pr-2 text-left"
+      <div class="flex items-center justify-between border-b border-[var(--sidebar-border)] bg-[var(--background)] px-3 py-2.5">
+        <div
+          class="flex h-9 flex-1 items-center justify-center pr-2"
           *ngIf="!collapsed()"
-          (click)="homeClicked.emit()"
         >
           <img [src]="brandIconUrl()" alt="ReNew Global" class="h-10 w-24 object-contain" />
-        </button>
+        </div>
 
         <button
-          class="inline-flex h-8 w-8 items-center justify-center rounded-md text-white/80 hover:bg-[var(--sidebar-hover)] md:hidden"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--sidebar-text-soft)] hover:bg-[var(--sidebar-hover)] md:hidden"
           type="button"
           aria-label="Close sidebar"
           (click)="mobileCloseClicked.emit()"
@@ -43,7 +41,7 @@ import { SidebarConversationGroup } from './chat.models';
         </button>
 
         <button
-          class="hidden h-8 w-8 items-center justify-center rounded-md text-white/80 hover:bg-[var(--sidebar-hover)] md:inline-flex"
+          class="hidden h-8 w-8 items-center justify-center rounded-md text-[var(--sidebar-text-soft)] hover:bg-[var(--sidebar-hover)] md:inline-flex"
           type="button"
           (click)="collapseToggled.emit()"
           [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
@@ -54,7 +52,7 @@ import { SidebarConversationGroup } from './chat.models';
 
       <div class="flex min-h-0 flex-1 flex-col px-3 py-3" *ngIf="!collapsed()">
         <button
-          class="mb-3 inline-flex h-11 w-full shrink-0 items-center rounded-xl bg-[var(--sidebar-hover)] px-4 text-left text-sm font-semibold text-white hover:bg-[var(--sidebar-active)]"
+          class="mb-3 inline-flex h-11 w-full shrink-0 items-center rounded-xl bg-[var(--sidebar-hover)] px-4 text-left text-sm font-semibold text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]"
           (click)="newChatClicked.emit()"
         >
           + New chat
@@ -63,7 +61,7 @@ import { SidebarConversationGroup } from './chat.models';
         <div class="mb-3 shrink-0">
           <input
             type="text"
-            class="h-9 w-full rounded-lg border border-[var(--sidebar-border)] bg-[var(--sidebar-hover)] px-3 text-sm text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-white/20"
+            class="h-9 w-full rounded-lg border border-[var(--sidebar-border)] bg-[var(--sidebar-hover)] px-3 text-sm text-[var(--sidebar-text-muted)] placeholder:text-[var(--sidebar-text-soft)] focus:outline-none focus:ring-2 focus:ring-[var(--sidebar-border)]"
             placeholder="Search chats"
             [value]="searchQuery()"
             (input)="searchChanged.emit(($any($event.target).value))"
@@ -72,17 +70,17 @@ import { SidebarConversationGroup } from './chat.models';
 
         <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div *ngIf="loading(); else conversationSections" class="space-y-1">
-            <div class="px-1 py-1 text-[11px] uppercase tracking-wider text-white/35">Loading</div>
+            <div class="px-1 py-1 text-[11px] uppercase tracking-wider text-[var(--sidebar-text-soft)]">Loading</div>
             <div *ngFor="let item of [1, 2, 3, 4]" class="h-9 rounded-lg bg-white/5 animate-pulse"></div>
           </div>
 
           <ng-template #conversationSections>
-            <div *ngIf="conversationGroups().length === 0" class="px-2 py-6 text-center text-xs text-white/40">
+            <div *ngIf="conversationGroups().length === 0" class="px-2 py-6 text-center text-xs text-[var(--sidebar-text-soft)]">
               No conversations yet
             </div>
 
             <div *ngFor="let group of conversationGroups(); trackBy: trackConversationGroup" class="mb-3">
-              <div class="mb-2 flex items-center justify-between px-1 text-[11px] uppercase tracking-[0.18em] text-white/38">
+              <div class="mb-2 flex items-center justify-between px-1 text-[11px] uppercase tracking-[0.18em] text-[var(--sidebar-text-soft)]">
                 <span>{{ group.label }}</span>
                 <span>{{ group.conversations.length }}</span>
               </div>
@@ -100,12 +98,12 @@ import { SidebarConversationGroup } from './chat.models';
                   (touchcancel)="cancelLongPress()"
                   (touchmove)="cancelLongPress()"
                 >
-                  <span class="block truncate text-sm font-medium leading-5 text-white">{{ conv.title }}</span>
+                  <span class="block truncate text-sm font-medium leading-5 text-[var(--sidebar-text-muted)]">{{ conv.title }}</span>
                 </button>
 
                 <div class="relative shrink-0">
                   <button
-                    class="hidden h-8 w-8 items-center justify-center rounded-md text-white/60 opacity-0 transition hover:bg-[var(--sidebar-hover)] hover:text-white group-hover:opacity-100 md:inline-flex"
+                    class="hidden h-8 w-8 items-center justify-center rounded-md text-[var(--sidebar-text-soft)] opacity-0 transition hover:bg-[var(--sidebar-hover)] hover:text-[var(--sidebar-text-muted)] group-hover:opacity-100 md:inline-flex"
                     [class.opacity-100]="openConversationMenuId() === conv.id"
                     type="button"
                     (click)="conversationMenuToggled.emit({ id: conv.id, event: $event })"
@@ -142,7 +140,7 @@ import { SidebarConversationGroup } from './chat.models';
 
       <div class="p-2" *ngIf="collapsed()">
         <button
-          class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--sidebar-hover)] text-base font-semibold text-white hover:bg-[var(--sidebar-active)]"
+          class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--sidebar-hover)] text-base font-semibold text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]"
           (click)="newChatClicked.emit()"
           aria-label="New chat"
         >
@@ -161,7 +159,7 @@ import { SidebarConversationGroup } from './chat.models';
       >
         <span
           class="absolute right-0 top-0 h-full w-px transition-colors"
-          [ngClass]="resizing() ? 'bg-emerald-400' : 'bg-transparent hover:bg-emerald-400/60'"
+          [ngClass]="resizing() ? 'bg-[#76ba43]' : 'bg-transparent hover:bg-[#76ba43]/60'"
         ></span>
       </button>
     </aside>
@@ -182,7 +180,6 @@ export class ChatSidebarComponent {
   readonly openConversationMenuId = input.required<string | null>();
   readonly openConversationMenuDirection = input<'up' | 'down'>('down');
 
-  readonly homeClicked = output<void>();
   readonly mobileCloseClicked = output<void>();
   readonly collapseToggled = output<void>();
   readonly newChatClicked = output<void>();

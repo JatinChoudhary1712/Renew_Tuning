@@ -1,11 +1,14 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { ApiUser } from './api/types';
+import { resolveAvatarUrl } from './avatar.util';
 
 export interface AppUser {
   id: number;
   name: string;
   email: string;
   role: 'admin' | 'user';
+  avatar?: string | null;
+  mode?: 'free' | 'premium';
   isApproved: boolean;
   monthlyLimit: number;
   usedThisMonth: number;
@@ -103,13 +106,15 @@ export class AppStateService {
         list.map((user) =>
           user.id === existing.id
             ? {
-                ...user,
-                name: displayName,
-                email: normalizedEmail,
-                role,
-                // Backend auth is now real. Until admin metadata is wired from
-                // the API, authenticated users should be allowed into chat.
-                isApproved: true
+              ...user,
+              name: displayName,
+              email: normalizedEmail,
+              role,
+              avatar: resolveAvatarUrl(apiUser.avatar) ?? user.avatar ?? null,
+              mode: (apiUser.mode || user.mode || 'free').toString().toLowerCase() === 'premium' ? 'premium' : 'free',
+              // Backend auth is now real. Until admin metadata is wired from
+              // the API, authenticated users should be allowed into chat.
+              isApproved: true
               }
             : user
         )
@@ -125,6 +130,8 @@ export class AppStateService {
       name: displayName,
       email: normalizedEmail,
       role,
+      avatar: resolveAvatarUrl(apiUser.avatar),
+      mode: (apiUser.mode || 'free').toString().toLowerCase() === 'premium' ? 'premium' : 'free',
       isApproved: true,
       monthlyLimit: 20,
       usedThisMonth: 0
@@ -202,6 +209,28 @@ export class AppStateService {
           ? { ...user, usedThisMonth: user.usedThisMonth + 1 }
           : user
         )
+    );
+    this.persistState();
+  }
+
+  syncUserFromApi(apiUser: ApiUser): void {
+    const normalizedEmail = apiUser.email.trim().toLowerCase();
+    const nextName = apiUser.fullName?.trim() || apiUser.name?.trim() || normalizedEmail.split('@')[0] || 'User';
+    const nextRole = (apiUser.role || 'user').toString().toLowerCase() === 'admin' ? 'admin' : 'user';
+    const nextMode = (apiUser.mode || 'free').toString().toLowerCase() === 'premium' ? 'premium' : 'free';
+
+    this.users.update((list) =>
+      list.map((user) =>
+        user.email.toLowerCase() === normalizedEmail
+          ? {
+              ...user,
+              name: nextName,
+              role: nextRole,
+              avatar: resolveAvatarUrl(apiUser.avatar) ?? user.avatar ?? null,
+              mode: nextMode
+            }
+          : user
+      )
     );
     this.persistState();
   }

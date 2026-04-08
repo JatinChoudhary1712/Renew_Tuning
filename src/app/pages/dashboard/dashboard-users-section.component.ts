@@ -49,6 +49,8 @@ import { DashboardUserRecord } from './dashboard.models';
       <app-dashboard-users-table
         [users]="users"
         [formatJoinedDate]="formatJoinedDate"
+        (edit)="edit.emit($event)"
+        (manageQuota)="manageQuota.emit($event)"
         (verify)="verify.emit($event)"
         (remove)="remove.emit($event)"
       />
@@ -120,6 +122,8 @@ export class DashboardUsersSectionComponent {
 
   @Output() readonly searchTermChange = new EventEmitter<string>();
   @Output() readonly export = new EventEmitter<void>();
+  @Output() readonly edit = new EventEmitter<string>();
+  @Output() readonly manageQuota = new EventEmitter<string>();
   @Output() readonly verify = new EventEmitter<string>();
   @Output() readonly remove = new EventEmitter<string>();
   @Output() readonly previousPage = new EventEmitter<void>();

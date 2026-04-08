@@ -13,7 +13,7 @@ import { guestGuard } from './shared/guest.guard';
 // Central route table for the app.
 export const routes: Routes = [
   // Marketing/entry experience.
-  { path: '', component: LandingComponent },
+  { path: '', component: LandingComponent, canActivate: [guestGuard] },
   // Primary assistant workspace.
   { path: 'chat', component: ChatComponent, canActivate: [authGuard] },
   // Internal admin shell. Only the users section is live right now.

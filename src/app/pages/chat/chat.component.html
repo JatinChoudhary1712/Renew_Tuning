@@ -16,7 +16,6 @@
     [conversationGroups]="sidebarConversationGroups"
     [openConversationMenuId]="openConversationMenuId()"
     [openConversationMenuDirection]="openConversationMenuDirection()"
-    (homeClicked)="goHome()"
     (mobileCloseClicked)="toggleSidebar()"
     (collapseToggled)="toggleSidebarCollapse()"
     (newChatClicked)="newChat()"
@@ -43,15 +42,20 @@
         </div>
 
         <div class="flex items-center gap-3">
-          <!-- Commented out for now - will add back when we have usage tracking in place
-
           <div class="flex items-center gap-1.5 rounded-full border border-[var(--primary-soft-border)] bg-[var(--primary-soft)] px-3 py-1">
             <span class="h-2 w-2 animate-pulse rounded-full bg-[var(--primary)]"></span>
             <span class="text-xs font-semibold tabular-nums text-[var(--primary)]">{{ messageUsageLabel }}</span>
           </div>
-          -->
           <div class="profile relative" (click)="toggleProfile()">
-            <div class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--primary)] text-xs font-bold text-[var(--primary-foreground)]">{{ userInitial }}</div>
+            <div class="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-[#73BF44] text-xs font-bold text-[var(--foreground)]">
+              <img
+                *ngIf="userAvatarUrl; else chatUserInitial"
+                [src]="userAvatarUrl"
+                [alt]="(currentUser?.name || 'User') + ' avatar'"
+                class="h-full w-full object-cover"
+              />
+              <ng-template #chatUserInitial>{{ userInitial }}</ng-template>
+            </div>
             <div class="absolute right-0 top-10 z-50 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg" *ngIf="profileOpen()">
               <div class="min-w-0 border-b border-slate-100 px-3 py-2">
                 <div class="truncate text-sm font-semibold text-slate-800" [title]="currentUser?.name || 'Guest user'">{{ currentUser?.name || 'Guest user' }}</div>

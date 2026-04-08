@@ -11,19 +11,19 @@ import { DashboardNav } from './dashboard.models';
   },
   template: `
     <aside
-      class="fixed inset-y-0 left-0 z-30 flex shrink-0 flex-col overflow-hidden overscroll-none bg-[var(--sidebar)] text-white transition-all duration-200 md:static md:z-auto"
+      class="fixed inset-y-0 left-0 z-30 flex shrink-0 flex-col overflow-hidden overscroll-none bg-[var(--sidebar)] text-[var(--sidebar-text-muted)] transition-all duration-200 md:static md:z-auto"
       [ngClass]="[
         collapsed ? 'w-[56px]' : 'w-[272px]',
         open ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
       ]"
     >
-      <div class="flex items-center justify-between border-b border-[var(--sidebar-border)] px-3 py-2.5">
+      <div class="flex items-center justify-between border-b border-[var(--sidebar-border)] bg-[var(--background)] px-3 py-2.5">
         <button
           class="flex h-9 flex-1 items-center justify-center pr-2"
           *ngIf="!collapsed"
           type="button"
-          (click)="homeClick.emit()"
-          aria-label="Go to landing page"
+          aria-label="Go to chat"
+          (click)="brandClick.emit()"
         >
           <img
             src="https://dg4e57nn4fnta.cloudfront.net/logos/ReNew.svg"
@@ -33,7 +33,7 @@ import { DashboardNav } from './dashboard.models';
         </button>
 
         <button
-          class="inline-flex h-8 w-8 items-center justify-center rounded-md text-white/80 hover:bg-[var(--sidebar-hover)] md:hidden"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--sidebar-text-soft)] hover:bg-[var(--sidebar-hover)] md:hidden"
           type="button"
           aria-label="Close sidebar"
           (click)="mobileClose.emit()"
@@ -44,7 +44,7 @@ import { DashboardNav } from './dashboard.models';
         </button>
 
         <button
-          class="hidden h-8 w-8 items-center justify-center rounded-md text-white/80 hover:bg-[var(--sidebar-hover)] md:inline-flex"
+          class="hidden h-8 w-8 items-center justify-center rounded-md text-[var(--sidebar-text-soft)] hover:bg-[var(--sidebar-hover)] md:inline-flex"
           type="button"
           aria-label="Collapse sidebar"
           (click)="collapseToggle.emit()"
@@ -58,7 +58,7 @@ import { DashboardNav } from './dashboard.models';
       <nav class="flex-1 overflow-y-auto overscroll-contain px-3 py-3" *ngIf="!collapsed">
         <button
           class="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium transition"
-          [ngClass]="activeNav === 'users' ? 'bg-[var(--sidebar-active)] text-white' : 'text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-hover)]'"
+          [ngClass]="activeNav === 'users' ? 'bg-[var(--sidebar-active)] text-[var(--foreground)]' : 'text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-hover)]'"
           (click)="navChange.emit('users')"
           type="button"
         >
@@ -119,7 +119,7 @@ import { DashboardNav } from './dashboard.models';
         <div class="flex flex-col gap-2">
           <button
             class="inline-flex h-10 w-10 items-center justify-center rounded-xl transition"
-            [ngClass]="activeNav === 'users' ? 'bg-[var(--sidebar-active)] text-white' : 'bg-[var(--sidebar-hover)] text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]'"
+            [ngClass]="activeNav === 'users' ? 'bg-[var(--sidebar-active)] text-[var(--foreground)]' : 'bg-[var(--sidebar-hover)] text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]'"
             (click)="navChange.emit('users')"
             aria-label="Users"
             type="button"
@@ -132,7 +132,7 @@ import { DashboardNav } from './dashboard.models';
 
           <button
             class="inline-flex h-10 w-10 items-center justify-center rounded-xl transition"
-            [ngClass]="activeNav === 'history' ? 'bg-[var(--sidebar-active)] text-white' : 'bg-[var(--sidebar-hover)] text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]'"
+            [ngClass]="activeNav === 'history' ? 'bg-[var(--sidebar-active)] text-[var(--foreground)]' : 'bg-[var(--sidebar-hover)] text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]'"
             (click)="navChange.emit('history')"
             aria-label="History"
             type="button"
@@ -146,7 +146,7 @@ import { DashboardNav } from './dashboard.models';
 
           <button
             class="inline-flex h-10 w-10 items-center justify-center rounded-xl transition"
-            [ngClass]="activeNav === 'blogs' ? 'bg-[var(--sidebar-active)] text-white' : 'bg-[var(--sidebar-hover)] text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]'"
+            [ngClass]="activeNav === 'blogs' ? 'bg-[var(--sidebar-active)] text-[var(--foreground)]' : 'bg-[var(--sidebar-hover)] text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]'"
             (click)="navChange.emit('blogs')"
             aria-label="Blogs"
             type="button"
@@ -159,7 +159,7 @@ import { DashboardNav } from './dashboard.models';
 
           <button
             class="inline-flex h-10 w-10 items-center justify-center rounded-xl transition"
-            [ngClass]="activeNav === 'scheduled-demos' ? 'bg-[var(--sidebar-active)] text-white' : 'bg-[var(--sidebar-hover)] text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]'"
+            [ngClass]="activeNav === 'scheduled-demos' ? 'bg-[var(--sidebar-active)] text-[var(--foreground)]' : 'bg-[var(--sidebar-hover)] text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]'"
             (click)="navChange.emit('scheduled-demos')"
             aria-label="Scheduled demos"
             type="button"
@@ -179,8 +179,8 @@ export class DashboardSidebarComponent {
   @Input({ required: true }) open = true;
   @Input({ required: true }) collapsed = false;
 
-  @Output() readonly homeClick = new EventEmitter<void>();
   @Output() readonly navChange = new EventEmitter<DashboardNav>();
   @Output() readonly mobileClose = new EventEmitter<void>();
   @Output() readonly collapseToggle = new EventEmitter<void>();
+  @Output() readonly brandClick = new EventEmitter<void>();
 }

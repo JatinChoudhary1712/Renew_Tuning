@@ -4,7 +4,11 @@ export interface ApiUser {
   email: string;
   fullName?: string;
   name?: string;
+  avatar?: {
+    url?: string | null;
+  } | string | null;
   role: 'Admin' | 'User' | 'admin' | 'user';
+  mode?: 'Free' | 'Premium' | 'free' | 'premium';
   isVerified?: boolean;
   verifiedAt?: string | null;
   isApproved?: boolean;
@@ -12,6 +16,20 @@ export interface ApiUser {
   usedThisMonth?: number;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface ApiQuota {
+  _id: string;
+  userId: string;
+  limit: number;
+  usedCount: number;
+  isActive: boolean;
+  note?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  lastReset?: string;
+  __v?: number;
+  user?: ApiUser;
 }
 
 export interface AdminUsersPage {
@@ -47,6 +65,65 @@ export interface VerifyUserRequest {
 }
 
 export type VerifyUserResponse = ApiResponse<Record<string, unknown>>;
+
+export interface UpdateUserRequest {
+  fullName?: string;
+  avatar?: {
+    url: string;
+  };
+  role?: 'Admin' | 'User';
+  mode?: 'Free' | 'Premium';
+}
+
+export type UpdateUserResponse = ApiResponse<{
+  user: ApiUser;
+}>;
+
+export interface CreateQuotaRequest {
+  userId: string;
+  limit: number;
+  note?: string;
+}
+
+export interface UpdateQuotaRequest {
+  userId: string;
+  limit: number;
+  note?: string;
+}
+
+export interface ResetQuotaRequest {
+  userId: string;
+}
+
+export type QuotaDetailResponse = ApiResponse<
+  | {
+      quota: ApiQuota | null;
+    }
+  | ApiQuota
+  | null
+>;
+
+export type CreateQuotaResponse = ApiResponse<{
+  quota: ApiQuota;
+}>;
+
+export type UpdateQuotaResponse = ApiResponse<{
+  quota: ApiQuota;
+}>;
+
+export type ResetQuotaResponse = ApiResponse<{
+  quota: ApiQuota;
+}>;
+
+export type QuotaListResponse = ApiResponse<{
+  data: ApiQuota[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    pages: number;
+  };
+}>;
 
 export interface ApiConversation {
   _id: string;
@@ -92,7 +169,7 @@ export interface ApiMessage {
     content: string;
     run_id?: string;
   }>;
-  vega_lite?: Record<string, unknown> | Record<string, unknown>[];
+  echarts?: Record<string, unknown> | Record<string, unknown>[];
   table_data?: unknown;
 }
 
@@ -149,13 +226,14 @@ export interface ConversationChatEntry {
   createdAt: string;
   id: string;
   workflow?: WorkflowReference;
+  description?: string;
   reasoning?: string;
   tools?: Array<{
     name?: string;
     content: string;
     run_id?: string;
   }>;
-  vega_lite?: Record<string, unknown> | Record<string, unknown>[];
+  echarts?: Record<string, unknown> | Record<string, unknown>[];
   table_data?: unknown;
 }
 
@@ -228,7 +306,7 @@ export interface StreamEventPayload {
   description?: string;
   goal?: string;
   status?: 'started' | 'completed' | 'failed';
-  vega_lite?: Record<string, unknown> | Record<string, unknown>[];
+  echarts?: Record<string, unknown> | Record<string, unknown>[];
   table_data?: unknown;
 }
 

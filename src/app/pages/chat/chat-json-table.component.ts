@@ -11,6 +11,7 @@ interface TableColumn {
   key: string;
   label: string;
   align: 'left' | 'right';
+  kind?: 'text' | 'numeric' | 'date' | 'percentage';
   computed?: 'variance' | 'variancePercent';
 }
 
@@ -34,6 +35,7 @@ interface StatementColumn {
   key: string;
   label: string;
   align: 'left' | 'right';
+  kind?: 'text' | 'numeric' | 'date' | 'percentage';
 }
 
 interface StatementRow {
@@ -57,7 +59,7 @@ interface StatementView {
   template: `
     <div class="overflow-hidden rounded-xl border border-[color-mix(in_oklch,var(--border)_88%,white)] bg-[color-mix(in_oklch,white_92%,var(--surface))]">
       <ng-container *ngIf="statementView() as statement; else genericView">
-        <div class="overflow-x-auto bg-transparent">
+        <div class="max-h-[70vh] overflow-auto bg-transparent">
           <table class="min-w-max border-collapse text-sm">
             <thead>
               <tr class="bg-[color-mix(in_oklch,var(--primary-soft)_68%,white)] text-[var(--foreground)]">
@@ -133,7 +135,7 @@ interface StatementView {
             </div>
           </div>
 
-          <div class="overflow-x-auto">
+          <div class="max-h-[70vh] overflow-auto">
             <table class="min-w-max border-collapse text-sm">
               <thead>
                 <tr class="bg-[color-mix(in_oklch,var(--primary-soft)_68%,white)] text-[var(--foreground)]">
@@ -291,8 +293,9 @@ export class ChatJsonTableComponent {
     return {
       columns: periods.map((period) => ({
         key: period,
-        label: period,
-        align: 'right'
+        label: this.ensureHeaderUnit(this.formatPeriodLabel(period)),
+        align: 'right',
+        kind: 'numeric'
       })),
       rows
     };
@@ -337,7 +340,7 @@ export class ChatJsonTableComponent {
   private buildStatementCells(value: Record<string, unknown>, periods: string[]): Record<string, TableCell> {
     const cells: Record<string, TableCell> = {};
     for (const period of periods) {
-      cells[period] = this.buildCell(value[period]);
+      cells[period] = this.buildCell(value[period], 'numeric');
     }
     return cells;
   }
@@ -357,16 +360,21 @@ export class ChatJsonTableComponent {
       )
     );
 
-    const columns: TableColumn[] = columnKeys.map((key) => ({
-      key,
-      label: this.humanizeKey(key),
-      align: normalizedRows.some((row) => typeof row[key] === 'number') ? 'right' : 'left'
-    }));
+    const columns: TableColumn[] = columnKeys.map((key) => {
+      const kind = this.detectColumnKind(key, normalizedRows.map((row) => row[key]));
+      const isRightAligned = kind === 'numeric' || kind === 'percentage';
+      return {
+        key,
+        label: kind === 'numeric' ? this.ensureHeaderUnit(this.humanizeKey(key)) : this.humanizeKey(key),
+        align: isRightAligned ? 'right' : 'left',
+        kind
+      };
+    });
 
     const tableRows: TableRow[] = normalizedRows.map((row, index) => {
       const cells: Record<string, TableCell> = {};
       for (const column of columns) {
-        cells[column.key] = this.buildCell(row[column.key]);
+        cells[column.key] = this.buildCell(row[column.key], column.kind ?? 'text');
       }
 
       return {
@@ -398,22 +406,43 @@ export class ChatJsonTableComponent {
     return Object.keys(row)[0] ?? 'label';
   }
 
-  private buildCell(value: unknown): TableCell {
-    const numeric = typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+  private buildCell(value: unknown, kind: 'text' | 'numeric' | 'date' | 'percentage' = 'text'): TableCell {
+    const parsedNumeric = kind === 'percentage' ? this.parsePercentageValue(value) : this.parseNumericValue(value);
+    const numeric = (kind === 'numeric' || kind === 'percentage') && parsedNumeric !== null ? parsedNumeric : undefined;
     return {
       raw: value,
       numeric,
-      display: this.formatScalar(value)
+      display: this.formatScalar(value, kind)
     };
   }
 
-  private formatScalar(value: unknown): string {
+  private formatScalar(value: unknown, kind: 'text' | 'numeric' | 'date' | 'percentage' = 'text'): string {
     if (value == null || value === '') {
       return '';
     }
 
+    if (kind === 'numeric') {
+      const parsed = this.parseNumericValue(value);
+      if (parsed !== null) {
+        return new Intl.NumberFormat('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        }).format(Math.abs(parsed));
+      }
+    }
+
+    if (kind === 'percentage') {
+      const parsed = this.parsePercentageValue(value);
+      if (parsed !== null) {
+        return `${new Intl.NumberFormat('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        }).format(parsed)}%`;
+      }
+    }
+
     if (typeof value === 'number' && Number.isFinite(value)) {
-      return Math.abs(value) >= 1000 ? value.toLocaleString('en-US') : `${value}`;
+      return value.toLocaleString('en-US');
     }
 
     if (typeof value === 'boolean') {
@@ -433,6 +462,133 @@ export class ChatJsonTableComponent {
     }
 
     return String(value);
+  }
+
+  private detectColumnKind(
+    key: string,
+    values: unknown[]
+  ): 'text' | 'numeric' | 'date' | 'percentage' {
+    const normalizedKey = key.trim().toLowerCase();
+    if (this.looksLikePercentageLabel(normalizedKey)) {
+      return 'percentage';
+    }
+
+    if (this.looksLikeDateLabel(normalizedKey)) {
+      return 'date';
+    }
+
+    const meaningfulValues = values.filter((value) => value != null && value !== '');
+    if (!meaningfulValues.length) {
+      return this.looksLikeNumericLabel(normalizedKey) ? 'numeric' : 'text';
+    }
+
+    const numericMatches = meaningfulValues.filter((value) => this.parseNumericValue(value) !== null).length;
+    const percentageMatches = meaningfulValues.filter((value) => this.parsePercentageValue(value) !== null).length;
+    const dateMatches = meaningfulValues.filter((value) => this.looksLikeDateValue(value)).length;
+
+    if (dateMatches === meaningfulValues.length) {
+      return 'date';
+    }
+
+    if (percentageMatches >= Math.max(1, Math.ceil(meaningfulValues.length * 0.5))) {
+      return 'percentage';
+    }
+
+    if (
+      numericMatches >= Math.max(1, Math.ceil(meaningfulValues.length * 0.5))
+      || this.looksLikeNumericLabel(normalizedKey)
+    ) {
+      return 'numeric';
+    }
+
+    return 'numeric';
+  }
+
+  private ensureHeaderUnit(label: string): string {
+    if (this.looksLikePercentageLabel(label.toLowerCase())) {
+      return label;
+    }
+
+    if (/\((?:[^)]*inr[^)]*cr|[^)]*crores?)\)/i.test(label) || /\b(?:inr|cr|crores?)\b/i.test(label)) {
+      return label;
+    }
+
+    return `${label} (INR in Cr)`;
+  }
+
+  private formatPeriodLabel(value: string): string {
+    const trimmed = value.trim();
+    const monthYearMatch = trimmed.match(/^([A-Za-z]{3,9})[-\s]?(\d{4})$/);
+    if (!monthYearMatch) {
+      return trimmed;
+    }
+
+    const month = monthYearMatch[1].slice(0, 3);
+    const year = monthYearMatch[2].slice(-2);
+    return `${month}-${year}`;
+  }
+
+  private looksLikeNumericLabel(value: string): boolean {
+    return /(amount|value|total|revenue|expense|cost|income|ebitda|profit|loss|tax|cash|balance|dec|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|fy|q[1-4]|inr|cr|crore|crores)/i.test(value);
+  }
+
+  private looksLikePercentageLabel(value: string): boolean {
+    return /(%|percent|percentage|rate|margin|ratio|etr)/i.test(value);
+  }
+
+  private looksLikeDateLabel(value: string): boolean {
+    return /(date|month|year|as of|period|fy\s?\d|q[1-4]|quarter)/i.test(value);
+  }
+
+  private looksLikeDateValue(value: unknown): boolean {
+    const normalized = String(value ?? '').trim();
+    if (!normalized) {
+      return false;
+    }
+
+    return /\b\d{4}-\d{2}-\d{2}\b/.test(normalized)
+      || /\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/.test(normalized)
+      || /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{2,4}\b/i.test(normalized);
+  }
+
+  private parseNumericValue(value: unknown): number | null {
+    if (typeof value === 'number') {
+      return Number.isFinite(value) ? value : null;
+    }
+
+    if (typeof value !== 'string') {
+      return null;
+    }
+
+    const croresMatch = value.match(/\(([-−\d,.\s]+)\s*Cr\)/i);
+    const normalized = (croresMatch?.[1] ?? value)
+      .replace(/[₹$,]/g, '')
+      .replace(/\b(?:inr|cr|crore|crores)\b/gi, '')
+      .replace(/−/g, '-')
+      .replace(/\s+/g, '')
+      .trim();
+
+    if (!normalized || !/^-?\d*\.?\d+$/.test(normalized)) {
+      return null;
+    }
+
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  private parsePercentageValue(value: unknown): number | null {
+    if (typeof value === 'number') {
+      return Number.isFinite(value) ? Math.abs(value) : null;
+    }
+
+    const normalized = String(value ?? '').trim();
+    const match = normalized.match(/-?\d[\d,]*\.?\d*\s*%/);
+    if (!match) {
+      return null;
+    }
+
+    const parsed = Number(match[0].replace('%', '').replace(/,/g, '').trim());
+    return Number.isFinite(parsed) ? Math.abs(parsed) : null;
   }
 
   private humanizeKey(value: string): string {
