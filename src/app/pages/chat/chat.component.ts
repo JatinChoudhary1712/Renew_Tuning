@@ -116,6 +116,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   copiedMessageId = signal<string | null>(null);
   selectedTools = signal<Message[]>([]);
   pdfGenerating = signal(false);
+  pdfGeneratingLabel = signal<'message' | 'chat'>('message');
   quota = signal<ApiQuota | null>(null);
 
   // Empty-state quick prompts.
@@ -386,6 +387,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   }
 
   async downloadMessagePdf(group: MessageGroup): Promise<void> {
+    this.pdfGeneratingLabel.set('message');
     this.pdfGenerating.set(true);
     try {
       const pdf = new jsPDF({
@@ -422,6 +424,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
       return;
     }
 
+    this.pdfGeneratingLabel.set('chat');
     this.pdfGenerating.set(true);
     try {
       const pdf = new jsPDF({
