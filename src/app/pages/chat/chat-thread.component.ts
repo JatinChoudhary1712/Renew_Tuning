@@ -93,7 +93,7 @@ export class ChatThreadComponent {
   readonly hasStreamingVisibleContent = computed(() =>
     this.streamingMessages().some((message) =>
       message.role === 'step_update' ||
-      message.role === 'chart' ||
+      (message.role === 'chart' && !!message.echarts?.length) ||
       message.role === 'table' ||
       (message.role === 'assistant' && !!message.content.trim())
     )

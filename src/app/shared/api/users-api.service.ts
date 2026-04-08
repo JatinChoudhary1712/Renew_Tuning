@@ -19,10 +19,16 @@ export class UsersApiService {
   private readonly appState = inject(AppStateService);
   private readonly baseUrl = API_CONFIG.baseUrl;
 
-  listUsers(): Observable<AdminUsersListResponse> {
+  listUsers(page = 1, limit = 10): Observable<AdminUsersListResponse> {
     return this.http.get<AdminUsersListResponse>(
       `${this.baseUrl}${API_CONFIG.endpoints.users.list}`,
-      { headers: this.authHeaders() }
+      {
+        headers: this.authHeaders(),
+        params: {
+          page,
+          limit
+        }
+      }
     );
   }
 

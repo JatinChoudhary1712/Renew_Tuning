@@ -143,7 +143,7 @@ export class VerifyEmailComponent {
           next: (loginResponse) => {
             this.loading.set(false);
             this.appState.setAuthenticatedUser(loginResponse.data.user, loginResponse.data.token);
-            this.router.navigate(['/']);
+            this.router.navigate(['/chat']);
           },
           error: () => {
             this.loading.set(false);

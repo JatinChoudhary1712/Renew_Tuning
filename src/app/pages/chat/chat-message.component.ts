@@ -10,7 +10,8 @@ interface AssistantSurfaceItem {
   id: string;
   kind: 'assistant' | 'chart' | 'table';
   content?: string;
-  vegaLite?: Record<string, unknown>;
+  echarts?: Record<string, unknown>;
+  description?: string;
   tableData?: unknown;
 }
 
@@ -97,7 +98,8 @@ interface AssistantSurfaceItem {
                   <ng-container *ngFor="let item of assistantSurfaceItems(); trackBy: trackSurfaceItem">
                     <app-chat-vega-chart
                       *ngIf="item.kind === 'chart'"
-                      [spec]="item.vegaLite || null"
+                      [echartsOptions]="item.echarts || null"
+                      [description]="item.description || null"
                     />
                     <app-chat-json-table
                       *ngIf="item.kind === 'table'"
@@ -203,7 +205,9 @@ export class ChatMessageComponent {
   );
 
   readonly hasStructuredVisual = computed(() =>
-    this.group().messages.some((message) => message.role === 'chart' || message.role === 'table')
+    this.group().messages.some((message) =>
+      (message.role === 'chart' && !!message.echarts?.length) || message.role === 'table'
+    )
   );
 
   readonly assistantSurfaceItems = computed<AssistantSurfaceItem[]>(() => {
@@ -232,16 +236,23 @@ export class ChatMessageComponent {
         continue;
       }
 
-      if (message.role === 'chart' && message.vegaLite?.length) {
-        flushAssistantBuffer();
-        for (const [specIndex, spec] of message.vegaLite.entries()) {
-          items.push({
-            id: `${message.id}:chart:${specIndex}`,
-            kind: 'chart',
-            vegaLite: spec
-          });
+      if (message.role === 'chart') {
+        const chartSpecs = message.echarts?.length
+          ? message.echarts.map((spec) => ({ echarts: spec }))
+          : [];
+
+        if (chartSpecs.length) {
+          flushAssistantBuffer();
+          for (const [specIndex, chartSpec] of chartSpecs.entries()) {
+            items.push({
+              id: `${message.id}:chart:${specIndex}`,
+              kind: 'chart',
+              description: message.description,
+              ...chartSpec
+            });
+          }
+          continue;
         }
-        continue;
       }
 
       if (message.role === 'table') {

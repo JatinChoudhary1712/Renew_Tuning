@@ -47,8 +47,8 @@ import { catchError, forkJoin, of } from 'rxjs';
           [activeNav]="activeNav()"
           [open]="sidebarOpen()"
           [collapsed]="sidebarCollapsed()"
-          (homeClick)="goToLanding()"
           (navChange)="setActiveNav($event)"
+          (brandClick)="goToChat()"
           (mobileClose)="toggleSidebar()"
           (collapseToggle)="toggleSidebarCollapse()"
         />
@@ -79,7 +79,7 @@ import { catchError, forkJoin, of } from 'rxjs';
                   [formatJoinedDate]="formatJoinedDate.bind(this)"
                   [currentPage]="currentPage()"
                   [totalPages]="totalPages()"
-                  [totalItems]="filteredUsers().length"
+                  [totalItems]="totalItems()"
                   [rangeStart]="rangeStart()"
                   [rangeEnd]="rangeEnd()"
                   [pageSize]="pageSize()"
@@ -151,6 +151,10 @@ export class DashboardComponent implements OnInit {
   readonly resettingQuota = signal(false);
   readonly currentPage = signal(1);
   readonly pageSize = signal(10);
+  readonly totalUsers = signal(0);
+  readonly totalPagesFromApi = signal(1);
+  readonly hasNextPage = signal(false);
+  readonly hasPrevPage = signal(false);
 
   searchTerm = '';
 
@@ -158,8 +162,6 @@ export class DashboardComponent implements OnInit {
     this.loadUsers();
   }
 
-  // Keep the filtering inside the component for now. Once the admin API exists,
-  // this is the first place that should move to server-side querying.
   filteredUsers(): DashboardUserRecord[] {
     const query = this.searchTerm.trim().toLowerCase();
     if (!query) {
@@ -172,25 +174,42 @@ export class DashboardComponent implements OnInit {
   }
 
   paginatedUsers(): DashboardUserRecord[] {
-    const start = (this.currentPage() - 1) * this.pageSize();
-    return this.filteredUsers().slice(start, start + this.pageSize());
+    return this.filteredUsers();
   }
 
   totalPages(): number {
-    return Math.max(1, Math.ceil(this.filteredUsers().length / this.pageSize()));
+    return Math.max(1, this.totalPagesFromApi());
+  }
+
+  totalItems(): number {
+    const filteredCount = this.filteredUsers().length;
+    return this.searchTerm.trim() ? filteredCount : this.totalUsers();
   }
 
   rangeStart(): number {
-    const total = this.filteredUsers().length;
-    if (!total) {
+    const visibleCount = this.filteredUsers().length;
+    if (!visibleCount) {
       return 0;
+    }
+
+    if (this.searchTerm.trim()) {
+      return 1;
     }
 
     return (this.currentPage() - 1) * this.pageSize() + 1;
   }
 
   rangeEnd(): number {
-    return Math.min(this.currentPage() * this.pageSize(), this.filteredUsers().length);
+    const visibleCount = this.filteredUsers().length;
+    if (!visibleCount) {
+      return 0;
+    }
+
+    if (this.searchTerm.trim()) {
+      return visibleCount;
+    }
+
+    return Math.min(this.rangeStart() + visibleCount - 1, this.totalUsers());
   }
 
   profileName(): string {
@@ -198,12 +217,7 @@ export class DashboardComponent implements OnInit {
   }
 
   profileInitials(): string {
-    return this.profileName()
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') || 'A';
+    return this.profileName().trim().charAt(0).toUpperCase() || 'A';
   }
 
   profileAvatar(): string | null {
@@ -240,20 +254,34 @@ export class DashboardComponent implements OnInit {
 
   updateSearchTerm(value: string): void {
     this.searchTerm = value;
-    this.currentPage.set(1);
   }
 
   previousPage(): void {
+    if (!this.hasPrevPage() || this.currentPage() <= 1) {
+      return;
+    }
+
     this.currentPage.update((page) => Math.max(1, page - 1));
+    this.loadUsers();
   }
 
   nextPage(): void {
+    if (!this.hasNextPage() || this.currentPage() >= this.totalPages()) {
+      return;
+    }
+
     this.currentPage.update((page) => Math.min(this.totalPages(), page + 1));
+    this.loadUsers();
   }
 
   updatePageSize(value: number): void {
+    if (value === this.pageSize()) {
+      return;
+    }
+
     this.pageSize.set(value);
     this.currentPage.set(1);
+    this.loadUsers();
   }
 
   isEditingCurrentUser(): boolean {
@@ -265,11 +293,6 @@ export class DashboardComponent implements OnInit {
   goToChat(): void {
     this.profileOpen.set(false);
     this.router.navigate(['/chat']);
-  }
-
-  goToLanding(): void {
-    this.profileOpen.set(false);
-    this.router.navigate(['/']);
   }
 
   signOut(): void {
@@ -299,25 +322,38 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  loadUsers(options: { preservePage?: boolean; editingUserId?: string; quotaUserId?: string } = {}): void {
+  loadUsers(options: { editingUserId?: string; quotaUserId?: string } = {}): void {
     this.usersLoading.set(true);
-    const previousPage = this.currentPage();
+    const requestedPage = this.currentPage();
+    const requestedLimit = this.pageSize();
 
     forkJoin({
-      users: this.usersApi.listUsers(),
+      users: this.usersApi.listUsers(requestedPage, requestedLimit),
       quotas: this.quotaApi.listAllQuotas().pipe(catchError(() => of([] as ApiQuota[])))
     }).subscribe({
       next: ({ users, quotas }) => {
+        const pageResult = users.data.result;
         const quotasByUserId = new Map(quotas.map((quota) => [quota.userId, quota] as const));
-        const mappedUsers = users.data.result.users.map((user) =>
+        const mappedUsers = pageResult.users.map((user) =>
           this.mapAdminUser(
             user,
             (user._id || user.id) ? quotasByUserId.get(user._id || user.id || '') ?? null : null
           )
         );
+
         this.users.set(mappedUsers);
-        const nextTotalPages = Math.max(1, Math.ceil(mappedUsers.length / this.pageSize()));
-        this.currentPage.set(options.preservePage ? Math.min(previousPage, nextTotalPages) : 1);
+        this.totalUsers.set(pageResult.total ?? mappedUsers.length);
+        this.totalPagesFromApi.set(
+          Math.max(
+            1,
+            pageResult.totalPages ??
+              Math.ceil((pageResult.total ?? mappedUsers.length) / (pageResult.limit ?? requestedLimit))
+          )
+        );
+        this.currentPage.set(pageResult.page ?? requestedPage);
+        this.pageSize.set(pageResult.limit ?? requestedLimit);
+        this.hasNextPage.set(!!pageResult.hasNextPage);
+        this.hasPrevPage.set(!!pageResult.hasPrevPage);
 
         if (options.editingUserId) {
           this.editingUser.set(mappedUsers.find((user) => user.id === options.editingUserId) ?? null);
@@ -388,7 +424,10 @@ export class DashboardComponent implements OnInit {
     this.usersApi.deleteUser(id).subscribe({
       next: () => {
         this.showToast('success', 'User deleted successfully.');
-        this.loadUsers({ preservePage: true });
+        if (this.users().length === 1 && this.currentPage() > 1) {
+          this.currentPage.update((page) => Math.max(1, page - 1));
+        }
+        this.loadUsers();
       },
       error: () => {
         this.showToast('error', 'Unable to delete this user right now.');
@@ -439,7 +478,7 @@ export class DashboardComponent implements OnInit {
         this.showToast('success', `Updated ${user.data.user.fullName || user.data.user.name || editing.name}.`);
         this.updatingUser.set(false);
         this.editingUser.set(null);
-        this.loadUsers({ preservePage: true });
+        this.loadUsers();
       },
       error: (error) => {
         this.showToast('error', this.extractErrorMessage(error, 'Unable to update this user right now.'));
@@ -469,7 +508,7 @@ export class DashboardComponent implements OnInit {
         this.showToast('success', `${user.quotaId ? 'Updated' : 'Created'} quota for ${user.name}.`);
         this.savingQuota.set(false);
         this.managingQuotaUser.set(null);
-        this.loadUsers({ preservePage: true });
+        this.loadUsers();
       },
       error: (error) => {
         this.showToast('error', this.extractErrorMessage(error, 'Unable to save quota right now.'));
@@ -496,7 +535,7 @@ export class DashboardComponent implements OnInit {
         this.showToast('success', `Reset quota usage for ${user.name}.`);
         this.resettingQuota.set(false);
         this.managingQuotaUser.set(null);
-        this.loadUsers({ preservePage: true });
+        this.loadUsers();
       },
       error: (error) => {
         this.showToast('error', this.extractErrorMessage(error, 'Unable to reset quota right now.'));

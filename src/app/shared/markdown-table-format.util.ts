@@ -1,8 +1,4 @@
 type TableColumnKind = 'text' | 'numeric' | 'date' | 'percentage';
-type TableColumnFormat = {
-  kind: TableColumnKind;
-  preserveIntegerDisplay: boolean;
-};
 
 const ALIGN_LEFT_CLASS = 'markdown-table-align-left';
 const ALIGN_RIGHT_CLASS = 'markdown-table-align-right';
@@ -36,33 +32,19 @@ function formatSingleTable(table: Element, tableIndex = 0, applyDomStyles = fals
   const headers = Array.from(headerRow.children) as HTMLElement[];
   const bodyRows = Array.from(table.querySelectorAll('tbody tr'));
   const sampleRows = bodyRows.length ? bodyRows : Array.from(table.querySelectorAll('tr')).slice(1);
-  const columnFormats = headers.map((header, index) => ({
-    kind: detectColumnKind(header.textContent ?? '', sampleRows, index),
-    preserveIntegerDisplay: isOrdinalHeader(header.textContent ?? '')
-  }));
+  const columnKinds = headers.map((header, index) =>
+    detectColumnKind(header.textContent ?? '', sampleRows, index)
+  );
 
   headers.forEach((header, index) => {
-    const { kind } = columnFormats[index];
-    const originalHeader = (header.textContent ?? '').trim();
-    header.textContent = originalHeader;
+    const kind = columnKinds[index] ?? 'text';
     applyAlignment(header, kind, applyDomStyles);
   });
 
   for (const row of sampleRows) {
     const cells = Array.from(row.children) as HTMLElement[];
     cells.forEach((cell, index) => {
-      const columnFormat = columnFormats[index] ?? {
-        kind: 'text',
-        preserveIntegerDisplay: false
-      };
-      const { kind, preserveIntegerDisplay } = columnFormat;
-      if (kind === 'numeric') {
-        cell.textContent = formatNumericCell(cell.textContent ?? '', preserveIntegerDisplay);
-      } else if (kind === 'percentage') {
-        cell.textContent = formatPercentageCell(cell.textContent ?? '');
-      } else {
-        cell.textContent = (cell.textContent ?? '').trim();
-      }
+      const kind = columnKinds[index] ?? 'text';
       applyAlignment(cell, kind, applyDomStyles);
     });
   }
@@ -102,10 +84,6 @@ function detectColumnKind(
   return 'text';
 }
 
-function isOrdinalHeader(header: string): boolean {
-  return /\b(rank|s\.?\s*no|sr\.?\s*no|serial(\s+no)?|index|#|no\.?)\b/i.test(header.trim());
-}
-
 function looksLikeDateValue(value: string): boolean {
   const normalized = value.trim();
   if (!normalized) {
@@ -117,36 +95,6 @@ function looksLikeDateValue(value: string): boolean {
     || /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{2,4}\b/i.test(normalized);
 }
 
-function formatNumericCell(value: string, preserveIntegerDisplay = false): string {
-  const parsed = parseNumericValue(value);
-  if (parsed === null) {
-    return value.trim();
-  }
-
-  if (preserveIntegerDisplay) {
-    return new Intl.NumberFormat('en-US', {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: Number.isInteger(parsed) ? 0 : 2
-    }).format(Math.abs(parsed));
-  }
-
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }).format(Math.abs(parsed));
-}
-
-function formatPercentageCell(value: string): string {
-  const parsed = parsePercentageValue(value);
-  if (parsed === null) {
-    return value.trim();
-  }
-
-  return `${new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }).format(parsed)}%`;
-}
 
 function parseNumericValue(value: string): number | null {
   const croresMatch = value.match(/\(([-−\d,.\s]+)\s*Cr\)/i);

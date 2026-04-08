@@ -103,7 +103,7 @@ export class SignInComponent {
       next: (response) => {
         this.loading.set(false);
         this.appState.setAuthenticatedUser(response.data.user, response.data.token);
-        this.router.navigate(['/']);
+        this.router.navigate(['/chat']);
       },
       error: (error) => {
         this.loading.set(false);

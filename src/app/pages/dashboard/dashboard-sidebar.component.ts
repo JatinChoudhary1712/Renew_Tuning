@@ -22,8 +22,8 @@ import { DashboardNav } from './dashboard.models';
           class="flex h-9 flex-1 items-center justify-center pr-2"
           *ngIf="!collapsed"
           type="button"
-          (click)="homeClick.emit()"
-          aria-label="Go to landing page"
+          aria-label="Go to chat"
+          (click)="brandClick.emit()"
         >
           <img
             src="https://dg4e57nn4fnta.cloudfront.net/logos/ReNew.svg"
@@ -179,8 +179,8 @@ export class DashboardSidebarComponent {
   @Input({ required: true }) open = true;
   @Input({ required: true }) collapsed = false;
 
-  @Output() readonly homeClick = new EventEmitter<void>();
   @Output() readonly navChange = new EventEmitter<DashboardNav>();
   @Output() readonly mobileClose = new EventEmitter<void>();
   @Output() readonly collapseToggle = new EventEmitter<void>();
+  @Output() readonly brandClick = new EventEmitter<void>();
 }

@@ -24,14 +24,12 @@ import { SidebarConversationGroup } from './chat.models';
       [class.-translate-x-full]="!open()"
     >
       <div class="flex items-center justify-between border-b border-[var(--sidebar-border)] bg-[var(--background)] px-3 py-2.5">
-        <button
-          type="button"
-          class="flex h-9 flex-1 items-center justify-center pr-2 text-left"
+        <div
+          class="flex h-9 flex-1 items-center justify-center pr-2"
           *ngIf="!collapsed()"
-          (click)="homeClicked.emit()"
         >
           <img [src]="brandIconUrl()" alt="ReNew Global" class="h-10 w-24 object-contain" />
-        </button>
+        </div>
 
         <button
           class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--sidebar-text-soft)] hover:bg-[var(--sidebar-hover)] md:hidden"
@@ -182,7 +180,6 @@ export class ChatSidebarComponent {
   readonly openConversationMenuId = input.required<string | null>();
   readonly openConversationMenuDirection = input<'up' | 'down'>('down');
 
-  readonly homeClicked = output<void>();
   readonly mobileCloseClicked = output<void>();
   readonly collapseToggled = output<void>();
   readonly newChatClicked = output<void>();

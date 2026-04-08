@@ -169,7 +169,7 @@ export interface ApiMessage {
     content: string;
     run_id?: string;
   }>;
-  vega_lite?: Record<string, unknown> | Record<string, unknown>[];
+  echarts?: Record<string, unknown> | Record<string, unknown>[];
   table_data?: unknown;
 }
 
@@ -226,13 +226,14 @@ export interface ConversationChatEntry {
   createdAt: string;
   id: string;
   workflow?: WorkflowReference;
+  description?: string;
   reasoning?: string;
   tools?: Array<{
     name?: string;
     content: string;
     run_id?: string;
   }>;
-  vega_lite?: Record<string, unknown> | Record<string, unknown>[];
+  echarts?: Record<string, unknown> | Record<string, unknown>[];
   table_data?: unknown;
 }
 
@@ -305,7 +306,7 @@ export interface StreamEventPayload {
   description?: string;
   goal?: string;
   status?: 'started' | 'completed' | 'failed';
-  vega_lite?: Record<string, unknown> | Record<string, unknown>[];
+  echarts?: Record<string, unknown> | Record<string, unknown>[];
   table_data?: unknown;
 }
 

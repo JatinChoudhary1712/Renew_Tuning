@@ -457,7 +457,8 @@ export class ChatStateService {
           createdAt: message.time.toISOString(),
           id: String(message.id),
           workflow: this.workflowReference,
-          vega_lite: message.vegaLite
+          description: message.description,
+          echarts: message.echarts
         });
         continue;
       }
@@ -577,7 +578,7 @@ export class ChatStateService {
         content?: unknown;
         run_id?: string;
       }>;
-      vega_lite?: Record<string, unknown> | Record<string, unknown>[];
+      echarts?: Record<string, unknown> | Record<string, unknown>[];
       table_data?: unknown;
     };
     const baseId = raw.id || raw._id || `${raw.role ?? 'assistant'}:${index}:${raw.createdAt ?? Date.now()}`;
@@ -596,7 +597,7 @@ export class ChatStateService {
     if (baseMessage.role === 'chart') {
       return [{
         ...baseMessage,
-        vegaLite: this.normalizeVegaLite(raw.vega_lite)
+        echarts: this.normalizeECharts(raw.echarts)
       }];
     }
 
@@ -649,32 +650,18 @@ export class ChatStateService {
     return description || goal || '';
   }
 
-  private normalizeVegaLite(
+  private normalizeECharts(
     raw?: Record<string, unknown> | Record<string, unknown>[]
   ): Record<string, unknown>[] | undefined {
     if (!raw) {
       return undefined;
     }
+
     const specs = Array.isArray(raw) ? raw : [raw];
-    const result: Record<string, unknown>[] = [];
-    for (const spec of specs) {
-      const concatChildren = spec['vconcat'] ?? spec['hconcat'] ?? spec['concat'];
-      if (Array.isArray(concatChildren) && concatChildren.length > 0) {
-        const shared: Record<string, unknown> = {};
-        if (spec['$schema']) {
-          shared['$schema'] = spec['$schema'];
-        }
-        for (const child of concatChildren) {
-          if (child && typeof child === 'object') {
-            const childSpec = { ...shared, ...(child as Record<string, unknown>) };
-            delete childSpec['width'];
-            result.push(childSpec);
-          }
-        }
-      } else {
-        result.push(spec);
-      }
-    }
+    const result = specs.filter(
+      (spec): spec is Record<string, unknown> => !!spec && typeof spec === 'object' && !Array.isArray(spec)
+    );
+
     return result.length > 0 ? result : undefined;
   }
 
@@ -762,7 +749,8 @@ export class ChatStateService {
         role: 'chart',
         content: this.normalizeMessageContent(event.content),
         time: new Date(),
-        vegaLite: this.normalizeVegaLite(event.vega_lite)
+        description: event.description,
+        echarts: this.normalizeECharts(event.echarts)
       }
     ]);
   }
