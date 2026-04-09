@@ -146,13 +146,91 @@ import { SidebarConversationGroup } from './chat.models';
         </div>
       </div>
 
-      <div class="p-2" *ngIf="collapsed()">
+      <div class="shrink-0 border-t border-[var(--sidebar-border)] px-3 py-3" *ngIf="!collapsed()">
+        <div *ngIf="usageLabel()" class="mb-2 flex items-center gap-2 rounded-lg bg-[var(--sidebar-soft)] px-3 py-2">
+          <span class="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-[var(--primary)]"></span>
+          <span class="text-[11px] font-semibold tabular-nums tracking-wide text-[var(--sidebar-text-muted)]">{{ usageLabel() }}</span>
+        </div>
+        <div class="sidebar-profile relative">
+          <button
+            type="button"
+            class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-all duration-150 hover:bg-[var(--sidebar-hover)] active:scale-[0.98]"
+            (click)="profileClicked.emit()"
+          >
+            <div class="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#73BF44] text-xs font-bold text-[var(--foreground)]">
+              <img
+                *ngIf="userAvatarUrl()"
+                [src]="userAvatarUrl()"
+                [alt]="(userName() || 'User') + ' avatar'"
+                class="h-full w-full object-cover"
+              />
+              <ng-container *ngIf="!userAvatarUrl()">{{ userInitial() }}</ng-container>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="truncate text-[13px] font-semibold text-[var(--sidebar-text-muted)]">{{ userName() || 'User' }}</div>
+              <div class="truncate text-[11px] text-[var(--sidebar-text-soft)]">{{ userEmail() || '' }}</div>
+            </div>
+            <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0 fill-none stroke-[var(--sidebar-text-soft)] stroke-[2]">
+              <circle cx="12" cy="6" r="1.5" />
+              <circle cx="12" cy="12" r="1.5" />
+              <circle cx="12" cy="18" r="1.5" />
+            </svg>
+          </button>
+
+          <div
+            *ngIf="profileOpen()"
+            class="anim-fade-in absolute bottom-full left-2 right-2 z-30 mb-2 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-strong)] p-1 shadow-[0_14px_30px_rgba(0,0,0,0.18)]"
+          >
+            <button
+              *ngIf="isAdmin()"
+              type="button"
+              class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-[var(--muted)] hover:text-[var(--primary)]"
+              (click)="dashboardClicked.emit()"
+            >
+              <svg viewBox="0 0 24 24" class="h-4 w-4 fill-none stroke-current stroke-[1.8]">
+                <rect width="7" height="9" x="3" y="3" rx="1" />
+                <rect width="7" height="5" x="14" y="3" rx="1" />
+                <rect width="7" height="9" x="14" y="12" rx="1" />
+                <rect width="7" height="5" x="3" y="16" rx="1" />
+              </svg>
+              Dashboard
+            </button>
+            <button
+              type="button"
+              class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-red-600 transition-colors hover:bg-red-50"
+              (click)="signOutClicked.emit()"
+            >
+              <svg viewBox="0 0 24 24" class="h-4 w-4 fill-none stroke-current stroke-[1.8]">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" x2="9" y1="12" y2="12" />
+              </svg>
+              Sign out
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="shrink-0 p-2" *ngIf="collapsed()">
         <button
           class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--sidebar-hover)] text-base font-semibold text-[var(--sidebar-text-muted)] hover:bg-[var(--sidebar-active)]"
           (click)="newChatClicked.emit()"
           aria-label="New chat"
         >
           +
+        </button>
+        <button
+          type="button"
+          class="mt-2 inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-[#73BF44] text-xs font-bold text-[var(--foreground)] transition-all duration-150 hover:ring-2 hover:ring-[var(--sidebar-active)] active:scale-95"
+          (click)="profileClicked.emit()"
+          aria-label="Profile"
+        >
+          <img
+            *ngIf="userAvatarUrl()"
+            [src]="userAvatarUrl()"
+            class="h-full w-full object-cover"
+          />
+          <ng-container *ngIf="!userAvatarUrl()">{{ userInitial() }}</ng-container>
         </button>
       </div>
 
@@ -187,6 +265,13 @@ export class ChatSidebarComponent {
   readonly conversationGroups = input.required<SidebarConversationGroup[]>();
   readonly openConversationMenuId = input.required<string | null>();
   readonly openConversationMenuDirection = input<'up' | 'down'>('down');
+  readonly userName = input<string | null>(null);
+  readonly userEmail = input<string | null>(null);
+  readonly userInitial = input<string>('U');
+  readonly userAvatarUrl = input<string | null>(null);
+  readonly profileOpen = input<boolean>(false);
+  readonly isAdmin = input<boolean>(false);
+  readonly usageLabel = input<string>('');
 
   readonly mobileCloseClicked = output<void>();
   readonly collapseToggled = output<void>();
@@ -196,6 +281,9 @@ export class ChatSidebarComponent {
   readonly conversationMenuToggled = output<{ id: string; event: Event }>();
   readonly deleteClicked = output<string>();
   readonly resizeStarted = output<MouseEvent>();
+  readonly profileClicked = output<void>();
+  readonly dashboardClicked = output<void>();
+  readonly signOutClicked = output<void>();
 
   readonly closeIcon = X;
   readonly chevronLeftIcon = ChevronLeft;

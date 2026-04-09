@@ -16,6 +16,13 @@
     [conversationGroups]="sidebarConversationGroups"
     [openConversationMenuId]="openConversationMenuId()"
     [openConversationMenuDirection]="openConversationMenuDirection()"
+    [userName]="currentUser?.name || null"
+    [userEmail]="currentUser?.email || null"
+    [userInitial]="userInitial"
+    [userAvatarUrl]="userAvatarUrl"
+    [profileOpen]="profileOpen()"
+    [isAdmin]="isAdmin"
+    [usageLabel]="messageUsageLabel"
     (mobileCloseClicked)="toggleSidebar()"
     (collapseToggled)="toggleSidebarCollapse()"
     (newChatClicked)="newChat()"
@@ -24,6 +31,9 @@
     (conversationMenuToggled)="toggleConversationMenu($event.id, $event.event)"
     (deleteClicked)="openDeleteModal($event)"
     (resizeStarted)="startSidebarResize($event)"
+    (profileClicked)="toggleProfile()"
+    (dashboardClicked)="goToDashboard()"
+    (signOutClicked)="signOut()"
   />
 
   <main class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--background)]">
@@ -45,72 +55,7 @@
         </div>
 
         <div class="flex items-center gap-3">
-          <div class="hidden items-center gap-1.5 rounded-full border border-[var(--primary-soft-border)] bg-[var(--primary-soft)] px-3 py-1.5 transition-all duration-200 hover:border-[var(--primary)] hover:shadow-[0_2px_8px_rgba(115,191,68,0.16)] sm:flex">
-            <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--primary)]"></span>
-            <span class="text-[11px] font-semibold tabular-nums uppercase tracking-wide text-[var(--primary)]">{{ messageUsageLabel }}</span>
-          </div>
-          <div class="profile relative" (click)="toggleProfile()">
-            <button
-              type="button"
-              class="inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[#73BF44] text-xs font-bold text-[var(--foreground)] ring-2 ring-transparent transition-all duration-200 hover:ring-[var(--primary-soft-border)] hover:shadow-[0_2px_8px_rgba(115,191,68,0.24)] active:scale-95"
-              aria-label="Profile menu"
-            >
-              <img
-                *ngIf="userAvatarUrl; else chatUserInitial"
-                [src]="userAvatarUrl"
-                [alt]="(currentUser?.name || 'User') + ' avatar'"
-                class="h-full w-full object-cover"
-              />
-              <ng-template #chatUserInitial>{{ userInitial }}</ng-template>
-            </button>
-            <div class="anim-fade-in absolute right-0 top-11 z-50 w-[min(16rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-strong)] shadow-[0_20px_48px_rgba(15,23,42,0.16),0_4px_12px_rgba(15,23,42,0.06)] sm:top-12" *ngIf="profileOpen()">
-              <div class="min-w-0 border-b border-[var(--border)] bg-gradient-to-br from-[var(--primary-soft)] to-transparent px-4 py-3.5">
-                <div class="flex items-center gap-3">
-                  <div class="inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#73BF44] text-sm font-bold text-[var(--foreground)]">
-                    <img
-                      *ngIf="userAvatarUrl"
-                      [src]="userAvatarUrl"
-                      [alt]="(currentUser?.name || 'User') + ' avatar'"
-                      class="h-full w-full object-cover"
-                    />
-                    <ng-container *ngIf="!userAvatarUrl">{{ userInitial }}</ng-container>
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <div class="truncate text-sm font-semibold text-slate-800" [title]="currentUser?.name || 'Guest user'">{{ currentUser?.name || 'Guest user' }}</div>
-                    <div class="truncate text-xs text-slate-500" [title]="currentUser?.email || 'Not signed in'">{{ currentUser?.email || 'Not signed in' }}</div>
-                  </div>
-                </div>
-              </div>
-              <div class="p-1.5">
-                <button
-                  *ngIf="isAdmin"
-                  type="button"
-                  class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-[var(--muted)] hover:text-[var(--primary)]"
-                  (click)="goToDashboard()"
-                >
-                  <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect width="7" height="9" x="3" y="3" rx="1" />
-                    <rect width="7" height="5" x="14" y="3" rx="1" />
-                    <rect width="7" height="9" x="14" y="12" rx="1" />
-                    <rect width="7" height="5" x="3" y="16" rx="1" />
-                  </svg>
-                  Dashboard
-                </button>
-                <button
-                  type="button"
-                  class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-red-600 transition-colors hover:bg-red-50"
-                  (click)="signOut()"
-                >
-                  <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                    <polyline points="16 17 21 12 16 7" />
-                    <line x1="21" x2="9" y1="12" y2="12" />
-                  </svg>
-                  Sign out
-                </button>
-              </div>
-            </div>
-          </div>
+          <img src="raise-logo-dark.svg" alt="RAISE" class="h-6 w-auto object-contain sm:h-7" />
         </div>
       </div>
 
@@ -165,6 +110,7 @@
       [canDownload]="canDownloadChat"
       [draftMessage]="draftMessage()"
       [streaming]="streaming()"
+      [usageLabel]="messageUsageLabel"
       (scrollToLatestClicked)="scrollToLatest()"
       (draftChanged)="draftMessage.set($event)"
       (textareaInput)="onTextareaInput($event)"

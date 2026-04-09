@@ -265,7 +265,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   @HostListener('document:click', ['$event'])
   handleClick(event: Event): void {
     const target = event.target as HTMLElement;
-    if (!target.closest('.profile')) {
+    if (!target.closest('.profile') && !target.closest('.sidebar-profile')) {
       this.profileOpen.set(false);
     }
     if (!target.closest('.conversation-menu')) {
