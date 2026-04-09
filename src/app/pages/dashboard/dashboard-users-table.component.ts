@@ -25,7 +25,7 @@ import { DashboardUserRecord } from './dashboard.models';
         <div *ngFor="let user of users; trackBy: trackUser" class="border-t border-[var(--border)] px-4 py-4 first:border-t-0">
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
-              <div class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#73BF44] text-xs font-bold text-[var(--foreground)]">
+              <div class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#73BF44] text-xs font-bold text-white">
                 {{ getInitial(user) }}
               </div>
               <div class="min-w-0">
@@ -55,7 +55,7 @@ import { DashboardUserRecord } from './dashboard.models';
               <button
                 class="inline-flex items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-95"
                 [ngClass]="user.isVerified
-                  ? 'cursor-not-allowed border border-[#76ba43]/35 bg-[#76ba43]/10 text-[#006638]'
+                  ? 'cursor-not-allowed border border-[var(--primary)] bg-[var(--primary)] text-white'
                   : 'border border-[var(--primary-soft-border)] bg-[var(--primary-soft)] text-[var(--primary)] hover:border-[var(--primary)] hover:bg-[var(--primary-soft-border)]'"
                 (click)="verify.emit(user.id)"
                 type="button"
@@ -155,7 +155,7 @@ import { DashboardUserRecord } from './dashboard.models';
             >
               <td class="px-5 py-4">
                 <div class="flex items-center gap-3">
-                  <div class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#73BF44] text-xs font-bold text-[var(--foreground)] shadow-[0_2px_6px_rgba(115,191,68,0.20)]">
+                  <div class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#73BF44] text-xs font-bold text-white shadow-[0_2px_6px_rgba(115,191,68,0.20)]">
                     {{ getInitial(user) }}
                   </div>
                   <div>
@@ -196,7 +196,7 @@ import { DashboardUserRecord } from './dashboard.models';
                 <button
                   class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-95"
                   [ngClass]="user.isVerified
-                    ? 'cursor-not-allowed border border-[#76ba43]/35 bg-[#76ba43]/10 text-[#006638]'
+                    ? 'cursor-not-allowed border border-[var(--primary)] bg-[var(--primary)] text-white'
                     : 'border border-[var(--primary-soft-border)] bg-[var(--primary-soft)] text-[var(--primary)] hover:border-[var(--primary)] hover:bg-[var(--primary-soft-border)]'"
                   (click)="verify.emit(user.id)"
                   type="button"

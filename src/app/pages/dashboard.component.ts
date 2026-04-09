@@ -44,22 +44,24 @@ import { catchError, forkJoin, of } from 'rxjs';
           [activeNav]="activeNav()"
           [open]="sidebarOpen()"
           [collapsed]="sidebarCollapsed()"
+          [name]="profileName()"
+          [initials]="profileInitials()"
+          [email]="currentUser()?.email || ''"
+          [avatarUrl]="profileAvatar()"
+          [profileOpen]="profileOpen()"
+          [usageLabel]="usageLabel()"
           (navChange)="setActiveNav($event)"
           (brandClick)="goToChat()"
           (mobileClose)="toggleSidebar()"
           (collapseToggle)="toggleSidebarCollapse()"
+          (profileToggle)="toggleProfile()"
+          (chatClick)="goToChat()"
+          (signOutClick)="signOut()"
         />
 
         <section class="flex min-h-0 min-w-0 flex-1 flex-col">
           <app-dashboard-topbar
-            [name]="profileName()"
-            [initials]="profileInitials()"
-            [avatarUrl]="profileAvatar()"
-            [profileOpen]="profileOpen()"
             (menuClick)="toggleSidebar()"
-            (profileToggle)="toggleProfile()"
-            (dashboardClick)="goToChat()"
-            (signOutClick)="signOut()"
           />
 
           <main class="flex-1 overflow-y-auto overscroll-contain bg-[var(--background)] px-3 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
@@ -149,12 +151,14 @@ export class DashboardComponent implements OnInit {
   readonly totalPagesFromApi = signal(1);
   readonly hasNextPage = signal(false);
   readonly hasPrevPage = signal(false);
+  private readonly myQuota = signal<ApiQuota | null>(null);
 
   searchTerm = '';
   private searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
     this.loadUsers();
+    this.loadMyQuota();
   }
 
   filteredUsers(): DashboardUserRecord[] {
@@ -223,10 +227,30 @@ export class DashboardComponent implements OnInit {
     return resolveAvatarUrl(this.currentUser()?.avatar);
   }
 
+  usageLabel(): string {
+    if (!this.currentUser()) return 'No account';
+    const quota = this.myQuota();
+    if (!quota) return 'No quota assigned';
+    return `${quota.usedCount}/${quota.limit} Messages`;
+  }
+
+  private loadMyQuota(): void {
+    this.quotaApi.getMyQuota().subscribe({
+      next: (response: any) => {
+        const data = response?.data;
+        const q = data?.quota ?? data;
+        if (q && typeof q.limit === 'number') {
+          this.myQuota.set(q);
+        }
+      },
+      error: () => this.myQuota.set(null)
+    });
+  }
+
   @HostListener('document:click', ['$event'])
   handleClick(event: Event): void {
     const target = event.target as HTMLElement;
-    if (!target.closest('.profile')) {
+    if (!target.closest('.profile') && !target.closest('.sidebar-profile')) {
       this.profileOpen.set(false);
     }
   }
@@ -353,7 +377,7 @@ export class DashboardComponent implements OnInit {
           )
         );
         this.currentPage.set(pageResult.page ?? requestedPage);
-        this.pageSize.set(pageResult.limit ?? requestedLimit);
+        this.pageSize.set(requestedLimit);
         this.hasNextPage.set(!!pageResult.hasNextPage);
         this.hasPrevPage.set(!!pageResult.hasPrevPage);
 
