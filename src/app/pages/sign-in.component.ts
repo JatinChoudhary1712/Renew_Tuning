@@ -10,7 +10,10 @@ import { AuthApiService } from '../shared/api/auth-api.service';
   selector: 'app-sign-in',
   imports: [ReactiveFormsModule, CommonModule, RouterLink],
   template: `
-    <div class="flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 to-[#76ba43]/10 p-4">
+    <div class="relative flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 to-[#76ba43]/10 p-4">
+      <div class="absolute right-4 top-4 sm:right-6 sm:top-6">
+        <img src="raise-logo-dark.svg" alt="RAISE" class="h-6 w-auto object-contain sm:h-8" />
+      </div>
       <div class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-lg" [class.animate-pulse]="loading()">
         <div class="mb-5 text-center">
           <div class="mx-auto mb-3 inline-flex h-16 w-28 items-center justify-center">
