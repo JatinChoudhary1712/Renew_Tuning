@@ -88,6 +88,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   private readonly quotaApi = inject(QuotaApiService);
   private readonly pdfFontBase64 = new Map<string, string>();
   private readonly pdfFontLoadPromises = new Map<string, Promise<string>>();
+  private pdfLogoDataUrl: string | null = null;
   private echartsRuntimePromise?: Promise<EChartsRuntime>;
 
   // UI state signals.
@@ -395,7 +396,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
         format: 'a4',
         compress: true
       });
-      await this.ensurePdfFonts(pdf);
+      await Promise.all([this.ensurePdfFonts(pdf), this.ensurePdfLogo()]);
 
       const layout = {
         pdf,
@@ -433,7 +434,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
         format: 'a4',
         compress: true
       });
-      await this.ensurePdfFonts(pdf);
+      await Promise.all([this.ensurePdfFonts(pdf), this.ensurePdfLogo()]);
 
       const layout: PdfLayoutContext = {
         pdf,
@@ -486,11 +487,19 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   private renderPdfReportHeader(title: string, date: Date, layout: PdfLayoutContext): void {
     const { pdf, marginX, pageWidth } = layout;
 
+    // Logo in top-right corner
+    const logoWidth = 100;
+    const logoHeight = logoWidth / 2.61;
+    if (this.pdfLogoDataUrl) {
+      pdf.addImage(this.pdfLogoDataUrl, 'PNG', pageWidth - marginX - logoWidth, layout.cursorY - 10, logoWidth, logoHeight);
+    }
+
     pdf.setFont('ArialUnicode', 'bold');
     pdf.setFontSize(18);
     pdf.setTextColor(22, 36, 28);
     const normalizedTitle = this.normalizePdfText(title);
-    const titleLines: string[] = pdf.splitTextToSize(normalizedTitle, pageWidth - marginX * 2);
+    const titleMaxWidth = pageWidth - marginX * 2 - logoWidth - 12;
+    const titleLines: string[] = pdf.splitTextToSize(normalizedTitle, titleMaxWidth);
     for (const line of titleLines) {
       pdf.text(line, marginX, layout.cursorY);
       layout.cursorY += 24;
@@ -625,7 +634,15 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     title = 'Assistant Response',
     subtitle?: string
   ): void {
-    const { pdf, marginX } = layout;
+    const { pdf, marginX, pageWidth } = layout;
+
+    // Logo in top-right corner
+    const logoWidth = 100;
+    const logoHeight = logoWidth / 2.61;
+    if (this.pdfLogoDataUrl) {
+      pdf.addImage(this.pdfLogoDataUrl, 'PNG', pageWidth - marginX - logoWidth, layout.cursorY - 10, logoWidth, logoHeight);
+    }
+
     pdf.setFont('ArialUnicode', 'bold');
     pdf.setFontSize(14);
     pdf.text(title, marginX, layout.cursorY);
@@ -706,7 +723,7 @@ export class ChatComponent implements AfterViewChecked, OnInit {
         for (let i = 0; i < children.length - 1; i++) {
           if (
             /^(?:p|h[1-6])$/.test(children[i].tagName.toLowerCase()) &&
-            /filters\s+applied/i.test(children[i].textContent ?? '') &&
+            /filters\s+(?:applied|used)/i.test(children[i].textContent ?? '') &&
             children[i + 1].tagName.toLowerCase() === 'ul'
           ) {
             filtersIndex = i;
@@ -1744,6 +1761,29 @@ export class ChatComponent implements AfterViewChecked, OnInit {
 
     this.pdfFontLoadPromises.set(fileName, request);
     return request;
+  }
+
+  private async ensurePdfLogo(): Promise<void> {
+    if (this.pdfLogoDataUrl) return;
+    try {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      await new Promise<void>((resolve) => {
+        img.onload = () => resolve();
+        img.onerror = () => resolve();
+        img.src = '/renew-logo-full.svg';
+      });
+      if (!img.naturalWidth) return;
+      const canvas = document.createElement('canvas');
+      const scale = 3;
+      canvas.width = img.naturalWidth * scale;
+      canvas.height = img.naturalHeight * scale;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      this.pdfLogoDataUrl = canvas.toDataURL('image/png');
+    } catch {
+      // Logo is non-critical — PDF will generate without it
+    }
   }
 
   // Auto-grow textarea up to a max height while typing.
