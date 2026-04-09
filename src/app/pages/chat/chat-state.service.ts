@@ -224,6 +224,21 @@ export class ChatStateService {
   abortStream(): void {
     this.currentStream?.abort();
     this.currentStream = undefined;
+
+    const chatId = this.streamingConversationId();
+    const partialText = this.typingText();
+    const partialMessages = this.finalizeStreamingMessages(partialText);
+
+    if (chatId && partialMessages.length) {
+      const conversation = this.conversations().find((conv) => conv.id === chatId);
+      if (conversation) {
+        this.replaceConversation(chatId, {
+          ...conversation,
+          messages: [...conversation.messages, ...partialMessages]
+        });
+      }
+    }
+
     this.streaming.set(false);
     this.streamingConversationId.set(null);
     this.typingText.set('');

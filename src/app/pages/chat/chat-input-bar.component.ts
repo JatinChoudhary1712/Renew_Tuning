@@ -80,13 +80,9 @@ import { Download, LucideAngularModule, SendHorizontal, Square } from 'lucide-an
         </button>
       </div>
 
-      <div class="mx-auto mt-1.5 flex max-w-4xl items-center justify-between gap-2 px-1 sm:mt-2">
-        <div class="hidden text-[11px] leading-tight text-slate-400 sm:block">
+      <div class="mx-auto mt-1.5 hidden max-w-4xl px-1 sm:mt-2 sm:block">
+        <div class="text-center text-[11px] leading-tight text-slate-400">
           <kbd class="rounded border border-[var(--border)] bg-[var(--surface-muted)] px-1 py-0.5 font-mono text-[10px] text-slate-500">Enter</kbd> to send · <kbd class="rounded border border-[var(--border)] bg-[var(--surface-muted)] px-1 py-0.5 font-mono text-[10px] text-slate-500">Shift+Enter</kbd> new line
-        </div>
-        <div class="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[var(--primary-soft-border)] bg-[var(--primary-soft)] px-2.5 py-1 text-[10px] font-semibold tabular-nums tracking-wide text-[var(--primary)] sm:text-[11px]">
-          <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--primary)]"></span>
-          {{ usageLabel() || 'Loading...' }}
         </div>
       </div>
     </div>
