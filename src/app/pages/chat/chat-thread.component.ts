@@ -29,6 +29,7 @@ import { ChatMessageComponent } from './chat-message.component';
           (copyRequested)="emitCopyForGroup(group)"
           (downloadRequested)="emitDownloadForGroup(group)"
           (toolsRequested)="toolsRequested.emit($event)"
+          (shareRequested)="shareRequested.emit()"
           (contentInteracted)="interactionStarted.emit()"
         />
 
@@ -42,6 +43,7 @@ import { ChatMessageComponent } from './chat-message.component';
           (copyRequested)="copyRequested.emit($event)"
           (downloadRequested)="downloadRequested.emit($event)"
           (toolsRequested)="toolsRequested.emit($event)"
+          (shareRequested)="shareRequested.emit()"
           (contentInteracted)="interactionStarted.emit()"
         />
 
@@ -75,6 +77,7 @@ export class ChatThreadComponent {
   readonly copyRequested = output<Message>();
   readonly downloadRequested = output<MessageGroup>();
   readonly toolsRequested = output<Message[]>();
+  readonly shareRequested = output<void>();
   readonly scrollChanged = output<void>();
   readonly interactionStarted = output<void>();
 

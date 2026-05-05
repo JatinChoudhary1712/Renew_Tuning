@@ -1,4 +1,6 @@
-<div class="flex h-full overflow-hidden overscroll-none bg-[var(--background)] text-[var(--foreground)]">
+<div
+  class="flex h-full overflow-hidden overscroll-none bg-[var(--background)] text-[var(--foreground)]"
+>
   <div
     class="fixed inset-0 z-40 bg-black/30 md:hidden"
     *ngIf="sidebarOpen()"
@@ -36,8 +38,12 @@
     (signOutClicked)="signOut()"
   />
 
-  <main class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--background)]">
-    <header class="relative z-40 border-b border-[var(--border)] bg-[var(--surface-strong)]/80 backdrop-blur-md">
+  <main
+    class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--background)]"
+  >
+    <header
+      class="relative z-40 border-b border-[var(--border)] bg-[var(--surface-strong)]/80 backdrop-blur-md"
+    >
       <div class="flex h-12 items-center justify-between px-3 sm:h-14 sm:px-6">
         <div class="flex items-center gap-3">
           <button
@@ -49,18 +55,38 @@
             <lucide-icon [img]="menuIcon" [size]="18" />
           </button>
           <div class="flex items-center gap-2.5">
-            <span class="hidden h-2 w-2 rounded-full bg-[var(--primary)] shadow-[0_0_10px_rgba(115,191,68,0.6)] sm:block"></span>
-            <h1 class="text-[15px] font-semibold tracking-tight text-[var(--foreground)]">AI Financial Analyst</h1>
+            <span
+              class="hidden h-2 w-2 rounded-full bg-[var(--primary)] shadow-[0_0_10px_rgba(115,191,68,0.6)] sm:block"
+            ></span>
+            <h1
+              class="text-[15px] font-semibold tracking-tight text-[var(--foreground)]"
+            >
+              AI Financial Analyst
+            </h1>
           </div>
         </div>
 
         <div class="flex items-center gap-3">
-          <img src="raise-logo-dark.svg" alt="RAISE" class="h-6 w-auto object-contain sm:h-7" />
+          <img
+            src="raise-logo-dark.svg"
+            alt="RAISE"
+            class="h-34 w-auto object-contain sm:h-24"
+          />
         </div>
       </div>
 
-      <div class="flex items-center justify-center gap-1.5 border-t border-[var(--border)] bg-[var(--muted)] px-3 py-1.5 text-center text-[11px] font-medium text-[var(--primary)]">
-        <svg viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+      <div
+        class="flex items-center justify-center gap-1.5 border-t border-[var(--border)] bg-[var(--muted)] px-3 py-1.5 text-center text-[11px] font-medium text-[var(--primary)]"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          class="h-3 w-3"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.25"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <circle cx="12" cy="12" r="10" />
           <line x1="12" y1="8" x2="12" y2="12" />
           <line x1="12" y1="16" x2="12.01" y2="16" />
@@ -69,12 +95,21 @@
       </div>
     </header>
 
-    <div *ngIf="conversationLoading(); else conversationContent" class="flex flex-1 items-center justify-center bg-[var(--background)] px-6 py-8">
+    <div
+      *ngIf="conversationLoading(); else conversationContent"
+      class="flex flex-1 items-center justify-center bg-[var(--background)] px-6 py-8"
+    >
       <div class="anim-fade-in flex flex-col items-center gap-4 text-center">
-        <div class="inline-flex h-14 w-14 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-strong)] shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
-          <span class="h-6 w-6 animate-spin rounded-full border-[2.5px] border-[var(--primary-soft)] border-t-[var(--primary)]"></span>
+        <div
+          class="inline-flex h-14 w-14 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-strong)] shadow-[0_4px_18px_rgba(15,23,42,0.06)]"
+        >
+          <span
+            class="h-6 w-6 animate-spin rounded-full border-[2.5px] border-[var(--primary-soft)] border-t-[var(--primary)]"
+          ></span>
         </div>
-        <div class="text-sm font-medium text-slate-600">Loading conversation...</div>
+        <div class="text-sm font-medium text-slate-600">
+          Loading conversation...
+        </div>
       </div>
     </div>
 
@@ -91,6 +126,7 @@
         (copyRequested)="copyMessage($event)"
         (downloadRequested)="downloadMessagePdf($event)"
         (toolsRequested)="openTools($event)"
+        (shareRequested)="shareOpen.set(true)"
         (scrollChanged)="onScroll()"
         (interactionStarted)="pauseAutoFollow()"
       />
@@ -133,14 +169,172 @@
     (confirmed)="confirmDelete()"
   />
 
+  <!-- Share Modal -->
+  <div
+    *ngIf="shareOpen()"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+    (click)="shareOpen.set(false)"
+  >
+    <div
+      class="relative w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--background)] p-6 shadow-xl"
+      (click)="$event.stopPropagation()"
+    >
+      <!-- Success toast -->
+      <div
+        *ngIf="shareInviteSuccess() || shareLinkCopied()"
+        class="absolute inset-x-4 top-4 z-10 flex items-center gap-2 rounded-xl bg-[#73BF44] px-4 py-3 text-white shadow-lg"
+        style="animation: slideDown 0.2s ease"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="8" fill="rgba(255,255,255,0.25)" />
+          <path
+            d="M4.5 8l2.5 2.5 4.5-4.5"
+            stroke="white"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span class="text-xs font-medium">{{
+          shareLinkCopied()
+            ? "Successfully Shared with your team!!"
+            : "✓ Shared with your team!"
+        }}</span>
+      </div>
+
+      <!-- Header -->
+      <div class="mb-5 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div
+            class="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--muted)]"
+          >
+            <lucide-icon
+              [img]="shareIcon"
+              [size]="20"
+              class="text-[var(--primary)]"
+            />
+          </div>
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">
+              Share Analysis
+            </h2>
+            <p class="text-xs text-slate-400">AI Financial Report</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="rounded-md p-1 text-slate-400 hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
+          (click)="shareOpen.set(false)"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Invite Row -->
+      <div class="mb-5 space-y-2">
+        <p class="text-xs font-medium text-[var(--foreground)]">
+          Invite people
+        </p>
+        <div class="flex gap-2">
+          <input
+            type="email"
+            placeholder="Add email address..."
+            [value]="shareInviteEmail()"
+            (input)="shareInviteEmail.set($any($event.target).value)"
+            (keydown.enter)="addShareUser()"
+            class="flex-1 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2 text-xs text-[var(--foreground)] placeholder-slate-400 outline-none focus:border-[var(--primary)]"
+          />
+          <select
+            class="rounded-lg border border-[var(--border)] bg-[var(--muted)] px-2 py-2 text-xs text-[var(--foreground)] outline-none"
+          >
+            <option>Can view</option>
+            <option>Can edit</option>
+          </select>
+          <button
+            type="button"
+            class="rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 active:scale-95 transition-all"
+            (click)="addShareUser()"
+          >
+            Invite
+          </button>
+        </div>
+      </div>
+
+      <!-- Access List -->
+      <div class="space-y-3">
+        <p class="text-xs font-medium text-[var(--foreground)]">
+          People with access
+        </p>
+        <ul class="space-y-3 max-h-48 overflow-y-auto pr-1">
+          <li
+            *ngFor="let u of shareUsers()"
+            class="flex items-center justify-between"
+          >
+            <div class="flex items-center gap-2.5">
+              <div
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                [style.background]="u.color"
+              >
+                {{ u.initials }}
+              </div>
+              <div>
+                <p class="text-xs font-medium text-[var(--foreground)]">
+                  {{ u.name }}
+                </p>
+                <p class="text-[11px] text-slate-400">{{ u.email }}</p>
+              </div>
+            </div>
+            <span *ngIf="u.role === 'Owner'" class="text-xs text-slate-400"
+              >Owner</span
+            >
+            <select
+              *ngIf="u.role !== 'Owner'"
+              class="rounded-lg border border-[var(--border)] bg-[var(--muted)] px-2 py-1 text-xs text-[var(--foreground)] outline-none"
+            >
+              <option [selected]="u.role === 'Viewer'">Can view</option>
+              <option [selected]="u.role === 'Editor'">Can edit</option>
+            </select>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Copy Link -->
+      <div class="mt-5 border-t border-[var(--border)] pt-4">
+        <button
+          type="button"
+          class="w-full rounded-lg border border-[var(--border)] py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--muted)] transition-colors"
+          (click)="copyShareLink()"
+        >
+          {{
+            shareLinkCopied()
+              ? "Shared Successfully!!"
+              : "Share PDF with your team"
+          }}
+        </button>
+      </div>
+    </div>
+  </div>
+
   <app-chat-toaster [toasts]="toasts()" />
 
-  <div *ngIf="pdfGenerating()" class="anim-fade-in fixed inset-0 z-[60] flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm">
-    <div class="flex w-full max-w-sm flex-col items-center gap-4 rounded-3xl border border-[var(--border)] bg-[var(--surface-strong)] px-8 py-7 shadow-[0_24px_56px_rgba(15,23,42,0.20)]">
+  <div
+    *ngIf="pdfGenerating()"
+    class="anim-fade-in fixed inset-0 z-[60] flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
+  >
+    <div
+      class="flex w-full max-w-sm flex-col items-center gap-4 rounded-3xl border border-[var(--border)] bg-[var(--surface-strong)] px-8 py-7 shadow-[0_24px_56px_rgba(15,23,42,0.20)]"
+    >
       <div class="relative inline-flex h-14 w-14 items-center justify-center">
-        <span class="absolute inset-0 animate-ping rounded-full bg-[var(--primary-soft)]"></span>
-        <span class="relative inline-flex h-12 w-12 items-center justify-center rounded-full border border-[var(--primary-soft-border)] bg-[var(--surface-strong)]">
-          <svg viewBox="0 0 24 24" class="h-5 w-5 fill-none stroke-[var(--primary)] stroke-[2]">
+        <span
+          class="absolute inset-0 animate-ping rounded-full bg-[var(--primary-soft)]"
+        ></span>
+        <span
+          class="relative inline-flex h-12 w-12 items-center justify-center rounded-full border border-[var(--primary-soft-border)] bg-[var(--surface-strong)]"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            class="h-5 w-5 fill-none stroke-[var(--primary)] stroke-[2]"
+          >
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
             <polyline points="7 10 12 15 17 10" />
             <line x1="12" x2="12" y1="15" y2="3" />
@@ -149,19 +343,36 @@
       </div>
       <div class="text-center">
         <div class="text-base font-bold text-slate-800">
-          {{ pdfGeneratingLabel() === 'chat' ? 'Downloading chat' : 'Downloading message' }}
+          {{
+            pdfGeneratingLabel() === "chat"
+              ? "Downloading chat"
+              : "Downloading message"
+          }}
         </div>
         <div class="mt-1 text-xs text-slate-500">
-          {{ pdfGeneratingLabel() === 'chat' ? 'Preparing your full conversation as a PDF...' : 'Preparing your message as a PDF...' }}
+          {{
+            pdfGeneratingLabel() === "chat"
+              ? "Preparing your full conversation as a PDF..."
+              : "Preparing your message as a PDF..."
+          }}
         </div>
       </div>
       <div class="mt-1 inline-flex items-center gap-2">
-        <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--primary)]"></span>
-        <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--primary)] [animation-delay:160ms]"></span>
-        <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--primary)] [animation-delay:320ms]"></span>
+        <span
+          class="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--primary)]"
+        ></span>
+        <span
+          class="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--primary)] [animation-delay:160ms]"
+        ></span>
+        <span
+          class="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--primary)] [animation-delay:320ms]"
+        ></span>
       </div>
     </div>
   </div>
 
-  <div *ngIf="isResizingSidebar()" class="fixed inset-0 z-40 hidden cursor-col-resize md:block"></div>
+  <div
+    *ngIf="isResizingSidebar()"
+    class="fixed inset-0 z-40 hidden cursor-col-resize md:block"
+  ></div>
 </div>

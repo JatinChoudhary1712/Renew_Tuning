@@ -12,9 +12,9 @@ import { NgFor } from '@angular/common';
     <div class="flex min-h-0 flex-1 flex-col items-center justify-start overflow-y-auto px-4 py-8 text-center sm:justify-center sm:px-6 sm:py-12">
       <div class="anim-message-rise flex flex-col items-center">
         <div class="mb-5 inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--primary-soft-border)] bg-gradient-to-br from-[var(--primary-soft)] to-[var(--surface-strong)] shadow-[0_8px_24px_rgba(115,191,68,0.12)]">
-          <img src="renew-logo.svg" alt="ReNew" class="h-8 w-8 object-contain" />
+          <img src="/renew-logo.svg" alt="ReNew" class="h-8 w-8 object-contain" />
         </div>
-        <h2 class="text-2xl font-bold leading-tight tracking-tight text-slate-800 sm:text-[32px]">ReNew Global AI Analyst</h2>
+        <h2 class="text-2xl font-bold leading-tight tracking-tight text-slate-800 sm:text-[32px]">Tuning Research's Deep Research Intelligence System</h2>
         <p class="mt-3 max-w-xl text-[15px] leading-relaxed text-slate-600">
           Ask about renewable energy finance, SPV models, project returns, and more.
         </p>

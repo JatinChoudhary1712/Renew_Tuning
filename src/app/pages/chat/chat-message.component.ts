@@ -1,6 +1,6 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { NgClass, NgFor, NgIf } from '@angular/common';
-import { ChevronDown, Copy, Download, LucideAngularModule, Wrench } from 'lucide-angular';
+import { ChevronDown, Copy, Download, LucideAngularModule, Share2, Wrench } from 'lucide-angular';
 import { MarkdownRendererComponent } from '../../shared/markdown-renderer.component';
 import { ChatJsonTableComponent } from './chat-json-table.component';
 import { ChatVegaChartComponent } from './chat-vega-chart.component';
@@ -123,7 +123,7 @@ interface AssistantSurfaceItem {
           </ng-container>
 
           <ng-template #userBubble>
-            <div class="rounded-[20px] rounded-tr-md border border-[#73BF44] bg-[#73BF44] px-4 py-2.5 text-[14px] leading-6 text-[var(--foreground)] shadow-[0_2px_8px_rgba(115,191,68,0.18)]">
+            <div class="rounded-[20px] rounded-tr-md border border-[#2563EB] bg-[#2563EB] px-4 py-2.5 text-[14px] leading-6 text-white shadow-[0_2px_8px_rgba(37,99,235,0.18)]">
               {{ primaryMessage().content }}
             </div>
           </ng-template>
@@ -162,12 +162,21 @@ interface AssistantSurfaceItem {
               <lucide-icon [img]="wrenchIcon" [size]="12" />
               Tools
             </button>
+            <button
+              *ngIf="group().kind === 'assistant' && hasAssistantResponse()"
+              type="button"
+              class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-500 transition-all duration-150 hover:bg-[var(--muted)] hover:text-[var(--primary)] active:scale-95"
+              (click)="shareRequested.emit()"
+            >
+              <lucide-icon [img]="shareIcon" [size]="12" />
+              Share
+            </button>
             <span class="ml-1 text-slate-400">{{ formattedTime() }}</span>
           </div>
         </div>
 
         <div
-          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#73BF44] text-xs font-bold text-[var(--foreground)] shadow-[0_2px_6px_rgba(115,191,68,0.20)]"
+          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-xs font-bold text-white shadow-[0_2px_6px_rgba(37,99,235,0.20)]"
           *ngIf="group().kind === 'user'"
         >
           {{ userInitial() }}
@@ -192,6 +201,8 @@ export class ChatMessageComponent {
   readonly downloadIcon = Download;
   readonly chevronDownIcon = ChevronDown;
   readonly wrenchIcon = Wrench;
+  readonly shareIcon = Share2;
+  readonly shareRequested = output<void>();
 
   readonly toolMessages = computed(() =>
     this.group().messages.filter((message) => message.role === 'tool')

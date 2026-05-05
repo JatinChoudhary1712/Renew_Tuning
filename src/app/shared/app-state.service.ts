@@ -19,8 +19,8 @@ const STORAGE_KEY = 'renew-chatbot-angular.app-state';
 const DEFAULT_USERS: AppUser[] = [
   {
     id: 1,
-    name: 'Harry Potha',
-    email: 'admin@renew.com',
+    name: 'Jatin',
+    email: 'admin@tuning.com',
     role: 'admin',
     isApproved: true,
     monthlyLimit: 50,
@@ -29,7 +29,7 @@ const DEFAULT_USERS: AppUser[] = [
   {
     id: 2,
     name: 'Finance Analyst',
-    email: 'analyst@renew.com',
+    email: 'analyst@tuning.com',
     role: 'user',
     isApproved: true,
     monthlyLimit: 50,
@@ -38,7 +38,7 @@ const DEFAULT_USERS: AppUser[] = [
   {
     id: 3,
     name: 'External Auditor',
-    email: 'auditor@renew.com',
+    email: 'auditor@tuning.com',
     role: 'user',
     isApproved: false,
     monthlyLimit: 20,

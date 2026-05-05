@@ -5,25 +5,25 @@
 
 @layer base {
   :root {
-    --background: oklch(0.98 0.005 145);
-    --foreground: oklch(0.18 0.03 150);
-    --primary: #73bf44;
-    --primary-foreground: oklch(0.98 0.005 145);
-    --border: oklch(0.90 0.03 148);
-    --muted: rgb(from #73BF44 r g b / 0.12);
-    --muted-foreground: oklch(0.48 0.04 150);
-    --sidebar: #056739;
-    --sidebar-border: rgb(from #056739 r g b / 0.24);
-    --sidebar-hover: rgb(from #ffffff r g b / 0.22);
-    --sidebar-active: rgb(from #ffffff r g b / 0.34);
-    --sidebar-soft: rgb(from #ffffff r g b / 0.18);
-    --sidebar-text-muted: #f3fff9;
-    --sidebar-text-soft: #cde8da;
-    --surface: oklch(0.995 0.002 145);
-    --surface-muted: oklch(0.97 0.01 148);
+    --background: oklch(0.98 0.005 230);
+    --foreground: oklch(0.18 0.03 230);
+    --primary: #0d6efd; /* A strong, standard blue */
+    --primary-foreground: oklch(0.98 0.005 230);
+    --border: oklch(0.9 0.03 230);
+    --muted: rgb(from #0d6efd r g b / 0.12);
+    --muted-foreground: oklch(0.48 0.04 230);
+    --sidebar: #031d44; /* A deep navy blue for contrast */
+    --sidebar-border: rgb(from #031d44 r g b / 0.24);
+    --sidebar-hover: rgb(from #ffffff r g b / 0.12);
+    --sidebar-active: rgb(from #ffffff r g b / 0.22);
+    --sidebar-soft: rgb(from #ffffff r g b / 0.08);
+    --sidebar-text-muted: #e9f1ff;
+    --sidebar-text-soft: #b9d1f8;
+    --surface: oklch(0.995 0.002 230);
+    --surface-muted: oklch(0.97 0.01 230);
     --surface-strong: oklch(1 0 0);
-    --primary-soft: rgb(from #76ba43 r g b / 0.1);
-    --primary-soft-border: rgb(from #76ba43 r g b / 0.2);
+    --primary-soft: rgb(from #0d6efd r g b / 0.1);
+    --primary-soft-border: rgb(from #0d6efd r g b / 0.2);
   }
 
   html,
@@ -167,6 +167,17 @@
     }
     to {
       opacity: 1;
+    }
+  }
+
+  @keyframes slideDown {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
     }
   }
 
@@ -378,7 +389,8 @@
     background: var(--muted);
     border: 1px solid var(--primary-soft-border);
     border-radius: 0.4rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family:
+      ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.85em;
     padding: 0.12rem 0.42rem;
     color: color-mix(in oklch, var(--primary) 80%, var(--foreground));

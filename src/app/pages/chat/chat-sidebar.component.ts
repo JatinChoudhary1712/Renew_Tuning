@@ -28,7 +28,7 @@ import { SidebarConversationGroup } from './chat.models';
           class="flex h-9 flex-1 items-center justify-center pr-2"
           *ngIf="!collapsed()"
         >
-          <img [src]="brandIconUrl()" alt="ReNew Global" class="h-10 w-24 object-contain" />
+          <img [src]="brandIconUrl()" alt="ReNew Global" class="h-34 w-56 object-contain" />
         </div>
 
         <button

@@ -8,10 +8,10 @@ import {
   inject,
   signal
 } from '@angular/core';
-import { NgIf } from '@angular/common';
+import { NgFor, NgIf } from '@angular/common';
 import { AppStateService } from '../../shared/app-state.service';
 import { Router } from '@angular/router';
-import { LucideAngularModule, Menu } from 'lucide-angular';
+import { LucideAngularModule, Menu, Share2 } from 'lucide-angular';
 import { MarkdownRendererService } from '../../shared/markdown-renderer.service';
 import { jsPDF } from 'jspdf';
 import { ChatSidebarComponent } from './chat-sidebar.component';
@@ -66,6 +66,7 @@ interface EChartsRuntime {
   providers: [ChatStateService],
   imports: [
     NgIf,
+    NgFor,
     LucideAngularModule,
     ChatSidebarComponent,
     ChatEmptyStateComponent,
@@ -146,8 +147,36 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   private resizeStartWidth = 272;
   private removeResizeMoveListener?: () => void;
   private removeResizeUpListener?: () => void;
-  readonly brandIconUrl = 'https://dg4e57nn4fnta.cloudfront.net/logos/ReNew.svg';
+  readonly brandIconUrl = '/renew-logo-full.svg';
   readonly menuIcon = Menu;
+  readonly shareIcon = Share2;
+  readonly shareOpen = signal(false);
+  readonly shareInviteEmail = signal('');
+  readonly shareInviteSuccess = signal(false);
+  readonly shareLinkCopied = signal(false);
+
+  copyShareLink(): void {
+    this.shareLinkCopied.set(true);
+    setTimeout(() => this.shareLinkCopied.set(false), 2500);
+  }
+  readonly shareUsers = signal([
+    { initials: 'JC', name: 'Jatin Choudhary', email: 'jatin@tuning.com', role: 'Owner', color: '#73BF44' },
+    { initials: 'AS', name: 'Ananya Sharma', email: 'ananya@tuning.com', role: 'Viewer', color: '#3B82F6' },
+    { initials: 'RK', name: 'Rahul Kumar', email: 'rahul@tuning.com', role: 'Editor', color: '#8B5CF6' },
+  ]);
+
+  addShareUser(): void {
+    const email = this.shareInviteEmail().trim();
+    if (!email) return;
+    const name = email.split('@')[0];
+    const initials = name.slice(0, 2).toUpperCase();
+    const colors = ['#F59E0B', '#EF4444', '#06B6D4', '#EC4899', '#6366F1'];
+    const color = colors[this.shareUsers().length % colors.length];
+    this.shareUsers.update(users => [...users, { initials, name, email, role: 'Viewer', color }]);
+    this.shareInviteEmail.set('');
+    this.shareInviteSuccess.set(true);
+    setTimeout(() => this.shareInviteSuccess.set(false), 2500);
+  }
 
   ngOnInit(): void {
     void this.chatState.loadConversationHistory();
@@ -488,8 +517,8 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     const { pdf, marginX, pageWidth } = layout;
 
     // Logo in top-right corner
-    const logoWidth = 100;
-    const logoHeight = logoWidth / 2.61;
+    const logoWidth = 40;
+    const logoHeight = Math.round(logoWidth * (366 / 395));
     if (this.pdfLogoDataUrl) {
       pdf.addImage(this.pdfLogoDataUrl, 'PNG', pageWidth - marginX - logoWidth, layout.cursorY - 10, logoWidth, logoHeight);
     }
@@ -637,8 +666,8 @@ export class ChatComponent implements AfterViewChecked, OnInit {
     const { pdf, marginX, pageWidth } = layout;
 
     // Logo in top-right corner
-    const logoWidth = 100;
-    const logoHeight = logoWidth / 2.61;
+    const logoWidth = 40;
+    const logoHeight = Math.round(logoWidth * (366 / 395));
     if (this.pdfLogoDataUrl) {
       pdf.addImage(this.pdfLogoDataUrl, 'PNG', pageWidth - marginX - logoWidth, layout.cursorY - 10, logoWidth, logoHeight);
     }
@@ -1766,20 +1795,25 @@ export class ChatComponent implements AfterViewChecked, OnInit {
   private async ensurePdfLogo(): Promise<void> {
     if (this.pdfLogoDataUrl) return;
     try {
+      const svgText = await fetch('/renew-logo.svg').then(r => r.text());
+      const blob = new Blob([svgText], { type: 'image/svg+xml' });
+      const url = URL.createObjectURL(blob);
       const img = new Image();
-      img.crossOrigin = 'anonymous';
+      // renew-logo.svg is 395×366 — preserve aspect ratio
+      const RENDER_WIDTH = 150;
+      const RENDER_HEIGHT = Math.round(RENDER_WIDTH * (366 / 395));
       await new Promise<void>((resolve) => {
         img.onload = () => resolve();
         img.onerror = () => resolve();
-        img.src = '/renew-logo-full.svg';
+        img.src = url;
       });
-      if (!img.naturalWidth) return;
       const canvas = document.createElement('canvas');
       const scale = 3;
-      canvas.width = img.naturalWidth * scale;
-      canvas.height = img.naturalHeight * scale;
+      canvas.width = RENDER_WIDTH * scale;
+      canvas.height = RENDER_HEIGHT * scale;
       const ctx = canvas.getContext('2d')!;
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
       this.pdfLogoDataUrl = canvas.toDataURL('image/png');
     } catch {
       // Logo is non-critical — PDF will generate without it

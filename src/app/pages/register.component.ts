@@ -12,7 +12,7 @@ import { AuthApiService } from '../shared/api/auth-api.service';
   template: `
     <div class="relative flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 to-[#76ba43]/10 p-4">
       <div class="absolute right-4 top-4 sm:right-6 sm:top-6">
-        <img src="raise-logo-dark.svg" alt="RAISE" class="h-6 w-auto object-contain sm:h-8" />
+        <img src="raise-logo-dark.svg" alt="RAISE" class="h-34 w-auto object-contain sm:h-8" />
       </div>
       <div class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-lg">
         <div class="mb-5 text-center">
